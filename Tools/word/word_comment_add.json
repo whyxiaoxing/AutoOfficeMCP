@@ -1,11 +1,22 @@
 {
   "id": "word_comment_add",
   "name": "word_comment_add",
-  "description": "在选中的非空文本或指定段落上添加批注，可设置 author/initials；返回批注索引、锚点段号和前后计数。示例：word_comment_add {\"text\":\"这里需要补充数据\",\"paragraphIndex\":3,\"author\":\"审阅人\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "text",
       "type": "string",

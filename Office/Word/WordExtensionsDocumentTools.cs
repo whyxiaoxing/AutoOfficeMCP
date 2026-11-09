@@ -995,6 +995,8 @@ namespace Office.WordTools
                     "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。" +
                     "收到 paragraphIndex=" + paragraphIndex + "。");
             }
+            bool allowTableAnchor = args.GetOptionalBool("allowTableAnchor", false);
+            bool anchorInTable = false;
 
             return RunWriteTool(
                 application,
@@ -1013,8 +1015,33 @@ namespace Office.WordTools
                     if (position == "paragraph")
                     {
                         WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
-                        return WordWriteTargets.Paragraph(
-                            document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                        Word.Paragraph anchorParagraph = null;
+                        try
+                        {
+                            anchorParagraph = WordComUtil.GetParagraph(document, paragraphIndex);
+                            int tableIndex;
+                            int row;
+                            int col;
+                            if (WordComUtil.IsParagraphInTable(
+                                    anchorParagraph, out tableIndex, out row, out col))
+                            {
+                                if (!allowTableAnchor)
+                                {
+                                    throw WordArguments.Invalid(
+                                        "该段（第 " + paragraphIndex + " 段）位于表格单元格（表 " +
+                                        tableIndex + " 第 " + row + " 行第 " + col +
+                                        " 列），不能作为正文插入锚点。" +
+                                        "表题应插入表格前的正文段；如需强制写入单元格，请传 allowTableAnchor=true。");
+                                }
+                                anchorInTable = true;
+                            }
+                            return WordWriteTargets.Paragraph(
+                                document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                        }
+                        finally
+                        {
+                            ComHelper.Release(anchorParagraph);
+                        }
                     }
                     return WordWriteTargets.Cursor(application);
                 },
@@ -1028,7 +1055,9 @@ namespace Office.WordTools
                         int beforeCharacters = content == null ? 0 : (content.Text ?? string.Empty).Length;
                         int beforeParagraphs = WordComUtil.GetParagraphCount(document);
                         int insertionStart = target.Start;
-                        bool needsLeadingBreak = position == "cursor" || position == "paragraph";
+                        // position=paragraph 的锚点段起点本身就是段边界，不能再插前导 \r，
+                        // 否则会多出一个空段（与 word_md_import 的 BUG-10 同源）。
+                        bool needsLeadingBreak = position == "cursor";
                         int separatorCharacters = 0;
 
                         if (needsLeadingBreak)
@@ -1075,6 +1104,8 @@ namespace Office.WordTools
                         data["sourceBytes"] = new FileInfo(sourcePath).Length;
                         data["position"] = position;
                         data["paragraphIndex"] = paragraphIndex > 0 ? paragraphIndex : 0;
+                        data["anchorInTable"] = anchorInTable;
+                        data["allowTableAnchor"] = allowTableAnchor;
                         data["mode"] = mode;
                         data["charactersBefore"] = beforeCharacters;
                         data["charactersAfter"] = afterCharacters;

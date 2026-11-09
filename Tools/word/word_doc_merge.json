@@ -1,11 +1,22 @@
 {
   "id": "word_doc_merge",
   "name": "word_doc_merge",
-  "description": "把另一个 Word 文档的内容插入当前活动文档的指定位置（开头/末尾/光标/某段之前），支持两种样式模式：preserve 保留源文档样式与直接格式；match 插入后清除直接格式并按同名标题级别套用当前文档样式。源文件只读使用，不修改源文件。示例：word_doc_merge {\"sourcePath\":\"C:\\\\temp\\\\chapter.docx\",\"position\":\"end\",\"mode\":\"preserve\"}；插入到第 5 段之前：{\"sourcePath\":\"C:\\\\temp\\\\a.docx\",\"position\":\"paragraph\",\"paragraphIndex\":5,\"mode\":\"match\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "sourcePath",
       "type": "string",
@@ -16,13 +27,19 @@
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "插入位置：start/end/cursor/paragraph，默认 cursor；paragraph 时必须提供 paragraphIndex（1 基，插入到该段起点之前）。"
+      "description": "插入位置：start/end/cursor/paragraph；单工具省略时默认 end，office_batch 内省略时保持 cursor；paragraph 时必须提供 paragraphIndex（1 基，插入到该段起点之前）。"
     },
     {
       "name": "paragraphIndex",
       "type": "integer",
       "required": false,
-      "description": "position=paragraph 时的 1 基段号；越界消息会返回实际段数。"
+      "description": "position=paragraph 时的 1 基段号；越界消息会返回实际段数；默认不允许表格单元格段作为锚点，见 allowTableAnchor；任何改变段落数/字符偏移的写命令后旧段号可能失效。"
+    },
+    {
+      "name": "allowTableAnchor",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 false：position=paragraph 的锚点位于表格单元格时拒绝写入并返回 INVALID_PARAMS（消息含表号与行列）；true 时保留写入行为，响应 data.anchorInTable=true。"
     },
     {
       "name": "mode",

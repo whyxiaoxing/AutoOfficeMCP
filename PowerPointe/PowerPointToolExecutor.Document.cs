@@ -116,7 +116,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(body, shapes, notesPage, slide, presentation);
+                ComHelper.Release(body, shapes, notesPage, slide);
             }
         }
 
@@ -249,7 +249,7 @@ namespace PowerPointe
                         Console.Error.WriteLine("[ppt] 删除 VBA 临时模块失败：" + cleanupError.Message);
                     }
                 }
-                ComHelper.Release(componentObject, componentsObject, projectObject, vbeObject, presentation);
+                ComHelper.Release(componentObject, componentsObject, projectObject, vbeObject);
             }
         }
 

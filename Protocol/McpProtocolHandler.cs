@@ -96,7 +96,7 @@ namespace AutoOfficeMCP.Protocol
         }
 
         /// <summary>
-        /// 异步处理一行输入；传输入口 await 本方法，COM 由 MainStaSession/WorkerProcessPool 执行。
+        /// 异步处理一行输入；传输入口 await 本方法，Office COM 只由 worker 进程执行。
         /// 返回 null 表示无需响应（通知、空行、未识别 notifications/*）。
         /// </summary>
         public async Task<string> HandleLineAsync(string line)
@@ -356,8 +356,9 @@ namespace AutoOfficeMCP.Protocol
         }
 
         /// <summary>
-        /// T10 异步执行路径：批处理走 IAsyncToolExecutor；其余工具投递到主 STA 会话。
-        /// 协议线程只 await，不直接执行 COM，也不阻塞读循环。
+        /// T10 异步执行路径：批处理走 IAsyncToolExecutor；Excel/Word/PPT 文件工具投递 worker；
+        /// 其余本地工具（common 信息查询等）在协议线程直接执行，不再进入主 STA 会话。
+        /// 协议线程只 await，不直接执行 Office COM，也不阻塞读循环。
         /// </summary>
         private async Task<ToolResult> ExecuteDescriptorAsync(ToolDescriptor descriptor, JObject arguments)
         {
@@ -389,9 +390,9 @@ namespace AutoOfficeMCP.Protocol
             }
 
             bool localTool = _discovery.IsLocalTool(descriptor, arguments);
-            bool mainSessionTool = RequiresMainSession(descriptor);
             bool fileTool = string.Equals(descriptor.AppType, "excel", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(descriptor.AppType, "word", StringComparison.OrdinalIgnoreCase);
+                            || string.Equals(descriptor.AppType, "word", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(descriptor.AppType, "ppt", StringComparison.OrdinalIgnoreCase);
             if (string.Equals(AppConfig.Current.WorkerConcurrencyMode, "throughput", StringComparison.Ordinal)
                 && fileTool
                 && !localTool
@@ -403,9 +404,11 @@ namespace AutoOfficeMCP.Protocol
                     "throughput 模式只允许显式带 file 的无状态工具；请使用 office_batch_files 并显式传 file。",
                     false);
             }
-            if (!_discovery.HasAsyncExecutor(descriptor)
-                && !localTool
-                && !mainSessionTool)
+            // 只有 Excel/Word/PPT 文件工具才允许投递 worker；common 工具
+            // （office_batch、office_list_documents、office_pool_status 等）不得误投 worker。
+            if (fileTool
+                && !_discovery.HasAsyncExecutor(descriptor)
+                && !localTool)
             {
                 Stopwatch workerWatch = Stopwatch.StartNew();
                 ToolResult workerResult = await ExecuteFileToolThroughWorkerAsync(descriptor, arguments)
@@ -421,16 +424,11 @@ namespace AutoOfficeMCP.Protocol
             {
                 result = await _discovery.ExecuteAsync(descriptor, arguments).ConfigureAwait(false);
             }
-            else if (localTool)
-            {
-                result = _discovery.Execute(descriptor, arguments);
-            }
             else
             {
-                result = await MainStaSession.Instance.ExecuteAsync(delegate
-                {
-                    return _discovery.Execute(descriptor, arguments);
-                }).ConfigureAwait(false);
+                // 非 worker 工具均走本地执行路径（信息查询/批量入口不执行 Office COM）；
+                // 主 STA 会话不再承载任何 Office 工具。
+                result = _discovery.Execute(descriptor, arguments);
             }
             stopwatch.Stop();
             LogToolResult(descriptor, result, stopwatch.ElapsedMilliseconds);
@@ -493,7 +491,7 @@ namespace AutoOfficeMCP.Protocol
         }
 
         /// <summary>
-        /// 进程 worker 模式：直连 Excel/Word 工具必须带显式 file，包装成单作业投递 worker。
+        /// 进程 worker 模式：直连 Excel/Word/PPT 工具必须带显式 file，包装成单作业投递 worker。
         /// Gateway 不执行 COM；活动文档/选区工具没有 file，直接拒绝。
         /// </summary>
         private async Task<ToolResult> ExecuteFileToolThroughWorkerAsync(
@@ -501,7 +499,8 @@ namespace AutoOfficeMCP.Protocol
             JObject arguments)
         {
             if (!string.Equals(descriptor.AppType, "excel", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(descriptor.AppType, "word", StringComparison.OrdinalIgnoreCase))
+                && !string.Equals(descriptor.AppType, "word", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(descriptor.AppType, "ppt", StringComparison.OrdinalIgnoreCase))
             {
                 return ToolResult.Fail(
                     "INVALID_PARAMS",
@@ -519,7 +518,7 @@ namespace AutoOfficeMCP.Protocol
                     false);
             }
 
-            string filePath = ReadFilePath(arguments);
+            string filePath = ReadFilePath(descriptor, arguments);
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 return ToolResult.Fail(
@@ -529,7 +528,25 @@ namespace AutoOfficeMCP.Protocol
                     false);
             }
 
-            string savePolicy = "none";
+            // 单工具入口：Word 显式 position=cursor 一律拒绝；省略/空 position 注入单工具默认值。
+            // 参数在深拷贝上处理，不修改调用方 JObject。
+            JObject toolArguments;
+            string argumentError;
+            if (!ParallelToolCatalog.TryNormalizeSingleToolWordArguments(
+                    descriptor.AppType,
+                    descriptor.ToolName,
+                    arguments,
+                    out toolArguments,
+                    out argumentError))
+            {
+                return ToolResult.Fail("INVALID_PARAMS", argumentError, false);
+            }
+
+            // 读写类型只由工具元数据决定；PPT 的 category 是中文，不能用 category 文本判断。
+            bool readOnly = ParallelToolCatalog.IsReadOnlyTool(descriptor.AppType, descriptor.ToolName);
+            string savePolicy = readOnly
+                ? ParallelToolCatalog.SavePolicyNone
+                : ParallelToolCatalog.SavePolicySave;
             if (arguments != null)
             {
                 JToken saveToken = arguments["savePolicy"];
@@ -541,18 +558,16 @@ namespace AutoOfficeMCP.Protocol
                         savePolicy = value.Trim().ToLowerInvariant();
                     }
                 }
-                else if (!string.Equals(descriptor.Category, "read", StringComparison.OrdinalIgnoreCase))
-                {
-                    savePolicy = "save";
-                }
             }
 
             OfficeWorkItem item = new OfficeWorkItem();
             item.AppType = descriptor.AppType;
             item.ToolName = descriptor.ToolName;
             item.FilePath = filePath;
-            item.Args = arguments == null ? new JObject() : (JObject)arguments.DeepClone();
+            item.Args = toolArguments;
             item.SavePolicy = savePolicy;
+            item.ReadOnly = readOnly;
+            item.OpenMode = ParallelToolCatalog.ResolveOpenMode(descriptor.ToolName);
             item.TimeoutSec = AppConfig.Current.ParallelItemTimeoutSec;
 
             OperationResult operation = await ParallelDispatcher.Instance.Submit(item).ConfigureAwait(false);
@@ -560,30 +575,35 @@ namespace AutoOfficeMCP.Protocol
         }
 
         /// <summary>
-        /// 是否在 Gateway 主 STA 会话执行：
-        /// PPT 直连工具依赖活动演示文稿与 PowerPoint 原生撤销；Common 工具需要操作活动文档
-        /// 或主会话撤销栈。Excel/Word 文件工具继续走进程 worker。
+        /// 读取单工具目标文件：普通工具读 file、兼容 filePath；
+        /// excel_create_workbook 额外回退 path，word_compare_documents 额外回退 originalPath
+        /// （仅用于旧调用兼容，新调用统一用 file）。descriptor 为空时不做工具相关回退。
         /// </summary>
-        private static bool RequiresMainSession(ToolDescriptor descriptor)
-        {
-            if (descriptor == null)
-            {
-                return false;
-            }
-            return string.Equals(descriptor.AppType, "ppt", StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(descriptor.AppType, "common", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string ReadFilePath(JObject arguments)
+        private static string ReadFilePath(ToolDescriptor descriptor, JObject arguments)
         {
             if (arguments == null)
             {
                 return string.Empty;
             }
+
             JToken token = arguments["file"];
             if (token == null || token.Type == JTokenType.Null)
             {
                 token = arguments["filePath"];
+            }
+            if ((token == null || token.Type == JTokenType.Null) && descriptor != null)
+            {
+                string toolName = string.IsNullOrWhiteSpace(descriptor.ToolName)
+                    ? string.Empty
+                    : descriptor.ToolName.Trim();
+                if (string.Equals(toolName, "excel_create_workbook", StringComparison.Ordinal))
+                {
+                    token = arguments["path"];
+                }
+                else if (string.Equals(toolName, "word_compare_documents", StringComparison.Ordinal))
+                {
+                    token = arguments["originalPath"];
+                }
             }
             if (token == null || token.Type != JTokenType.String)
             {
@@ -591,6 +611,12 @@ namespace AutoOfficeMCP.Protocol
             }
             string value = token.Value<string>();
             return value == null ? string.Empty : value.Trim();
+        }
+
+        /// <summary>无描述符上下文时的兼容入口；等价于 ReadFilePath(null, arguments)。</summary>
+        private static string ReadFilePath(JObject arguments)
+        {
+            return ReadFilePath(null, arguments);
         }
 
         /// <summary>

@@ -1,11 +1,22 @@
 {
   "id": "word_caption_xref",
   "name": "word_caption_xref",
-  "description": "题注批量插入与交叉引用。action=add：为表格/图片批量添加“表 N / 图 N”题注段落并创建书签（编号为插入时快照计数，不是 SEQ 域）；action=xref：在光标处插入指向题注书签的 REF 交叉引用域。示例：word_caption_xref {\"action\":\"add\",\"target\":\"tables\",\"captionText\":\"数据表\"}；插入交叉引用：{\"action\":\"xref\",\"bookmarkName\":\"AO_Caption_表_1\",\"prefixText\":\"见 \"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "action",
       "type": "string",

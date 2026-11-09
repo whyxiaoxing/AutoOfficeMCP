@@ -1,11 +1,11 @@
 {
   "id": "excel_named_range_manage",
   "name": "excel_named_range_manage",
-  "description": "命名区域（定义名称）增删改查与断链清点。action=list 返回名称、作用域、引用公式、可解析地址、可见性、是否 #REF! 断链；add/update 支持工作簿级或工作表级（scope=sheet + sheetName），refersTo 可写 =Data!$A$1:$B$10 或本地 A1:B10（自动补表名）；delete 删除单个名称；cleanBroken 清理所有 #REF! 名称。命名区域属于工作簿元数据，区域快照不可撤销，结果中如实记录 undoReason。示例：action=\"add\", name=\"销售额\", refersTo=\"=Data!$C$2:$C$100\"；action=\"cleanBroken\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "list / add / update / delete / cleanBroken，默认 list。" },
     { "name": "name", "type": "string", "required": false, "description": "命名区域名称（add/update/delete 必填）。" },
     { "name": "newName", "type": "string", "required": false, "description": "update 时可选的新名称（重命名）。" },

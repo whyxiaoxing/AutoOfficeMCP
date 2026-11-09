@@ -1,11 +1,11 @@
 {
   "id": "excel_print_setup",
   "name": "excel_print_setup",
-  "description": "打印设置读取/修改：打印区域、重复标题行/列、横向/纵向、纸张、缩放或适页宽/高、页边距（磅）、居中方式、打印网格线。get 只读；set 会激活目标工作表（PageSetup 多数属性要求活动表），逐项应用并在某项失败时返回 PARTIAL_APPLY + warnings，绝不假装全部成功。设置属于页面元数据，区域快照不可撤销。示例：action=\"set\", sheetName=\"报表\", printArea=\"A1:H60\", printTitleRows=\"1:3\", orientation=\"landscape\", fitToPagesWide=1, fitToPagesTall=0；action=\"get\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "get 或 set，默认 get。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "目标工作表；省略为活动工作表。" },
     { "name": "printArea", "type": "string", "required": false, "description": "打印区域，如 A1:H60；传 clear 清除。" },

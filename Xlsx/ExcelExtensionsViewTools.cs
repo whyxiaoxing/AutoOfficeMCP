@@ -11,212 +11,6 @@ namespace Xlsx
     /// <summary>P2 视图、打印与批注管理。</summary>
     public sealed partial class ExcelExtensionsExecutor
     {
-        private static OperationResult ExecuteFreezeAndView(Excel.Application application, JObject arguments)
-        {
-            string action = ExcelArgumentReader.GetTrimmedString(arguments, "action", "operation")
-                .ToLowerInvariant();
-            if (action.Length == 0)
-            {
-                action = "get";
-            }
-            if (action != "get" && action != "set")
-            {
-                return Fail(OfficeErrorCode.INVALID_PARAMS, "action 仅支持 get/set。");
-            }
-
-            string sheetName = ExcelArgumentReader.GetSheetName(arguments);
-            Excel.Workbook workbook = null;
-            Excel.Worksheet worksheet = null;
-            Excel.Window window = null;
-            object activeSheetObject = null;
-            bool activated = false;
-            try
-            {
-                workbook = ExcelComSupport.RequireActiveWorkbook(application);
-                worksheet = string.IsNullOrWhiteSpace(sheetName)
-                    ? ExcelComSupport.RequireActiveWorksheet(application)
-                    : RangeResolver.ResolveWorksheet(application, workbook, sheetName, false);
-
-                activeSheetObject = application.ActiveSheet;
-                Excel.Worksheet activeSheet = activeSheetObject as Excel.Worksheet;
-                bool isActive = activeSheet != null &&
-                                string.Equals(activeSheet.Name, worksheet.Name, StringComparison.Ordinal);
-                ComHelper.Release(activeSheet);
-
-                if (!isActive)
-                {
-                    if (action == "set" && workbook.ReadOnly)
-                    {
-                        return Fail(OfficeErrorCode.READ_ONLY, "工作簿以只读方式打开，无法改变视图设置。");
-                    }
-                    application.Guard(delegate { worksheet.Activate(); });
-                    activated = true;
-                }
-
-                window = application.ActiveWindow;
-                if (window == null)
-                {
-                    return Fail(OfficeErrorCode.INTERNAL_ERROR, "当前没有可用的 Excel 窗口（请确认 Excel 可见）。");
-                }
-
-                JObject before = ReadWindowState(worksheet, window);
-                if (action == "get")
-                {
-                    JObject getData = new JObject();
-                    getData["sheet"] = worksheet.Name;
-                    getData["activated"] = activated;
-                    getData["state"] = before;
-                    string summary = "已读取工作表「" + worksheet.Name + "」视图状态。";
-                    Observation getObservation = ReadOnlyObservation("freeze_and_view", summary);
-                    return OperationResult.Succeed(summary, getData, getObservation);
-                }
-
-                bool hasUnfreeze = ExcelArgumentReader.Has(arguments, "unfreeze");
-                bool unfreeze = ExcelArgumentReader.GetBool(arguments, false, "unfreeze");
-                string freezeCell = ExcelArgumentReader.GetTrimmedString(arguments, "freezeCell", "freezeAt");
-                bool hasFreezeRows = ExcelArgumentReader.Has(arguments, "freezeRows");
-                bool hasFreezeColumns = ExcelArgumentReader.Has(arguments, "freezeColumns");
-                int freezeRows = ExcelArgumentReader.GetInt(arguments, 0, "freezeRows", "rows");
-                int freezeColumns = ExcelArgumentReader.GetInt(arguments, 0, "freezeColumns", "columns");
-                bool hasGridlines = ExcelArgumentReader.Has(arguments, "gridlines") ||
-                                    ExcelArgumentReader.Has(arguments, "displayGridlines");
-                bool gridlines = ExcelArgumentReader.GetBool(arguments, false, "gridlines", "displayGridlines");
-                bool hasHeadings = ExcelArgumentReader.Has(arguments, "showHeadings") ||
-                                   ExcelArgumentReader.Has(arguments, "displayHeadings");
-                bool showHeadings = ExcelArgumentReader.GetBool(arguments, true, "showHeadings", "displayHeadings");
-                int zoom = ExcelArgumentReader.GetInt(arguments, 0, "zoom");
-                string view = ExcelArgumentReader.GetTrimmedString(arguments, "view", "viewMode").ToLowerInvariant();
-
-                bool anyChange = hasUnfreeze || freezeCell.Length > 0 || hasFreezeRows || hasFreezeColumns ||
-                                 hasGridlines || hasHeadings || zoom > 0 || view.Length > 0;
-                if (!anyChange)
-                {
-                    return Fail(OfficeErrorCode.INVALID_PARAMS, "set 操作未提供任何视图参数。");
-                }
-
-                application.Guard(delegate
-                {
-                    if (unfreeze)
-                    {
-                        window.FreezePanes = false;
-                        window.SplitRow = 0;
-                        window.SplitColumn = 0;
-                    }
-                    else if (freezeCell.Length > 0 || hasFreezeRows || hasFreezeColumns)
-                    {
-                        int rowsToFreeze = Math.Max(0, freezeRows);
-                        int columnsToFreeze = Math.Max(0, freezeColumns);
-                        if (freezeCell.Length > 0)
-                        {
-                            Excel.Range cell = null;
-                            try
-                            {
-                                cell = (Excel.Range)worksheet.Range[freezeCell];
-                                rowsToFreeze = Math.Max(0, cell.Row - 1);
-                                columnsToFreeze = Math.Max(0, cell.Column - 1);
-                            }
-                            finally
-                            {
-                                ComHelper.Release(cell);
-                            }
-                        }
-                        window.FreezePanes = false;
-                        window.SplitRow = rowsToFreeze;
-                        window.SplitColumn = columnsToFreeze;
-                        window.FreezePanes = true;
-                    }
-
-                    if (hasGridlines)
-                    {
-                        window.DisplayGridlines = gridlines;
-                    }
-                    if (hasHeadings)
-                    {
-                        window.DisplayHeadings = showHeadings;
-                    }
-                    if (zoom > 0)
-                    {
-                        window.Zoom = ClampInt(zoom, 10, 400);
-                    }
-                    if (view.Length > 0)
-                    {
-                        window.View = MapWindowView(view);
-                    }
-                });
-
-                JObject after = ReadWindowState(worksheet, window);
-                bool changed = !JToken.DeepEquals(before, after);
-                Observation observation = Observation.Create(
-                    "freeze_and_view",
-                    changed
-                        ? "已更新工作表「" + worksheet.Name + "」视图设置。"
-                        : "视图参数与当前状态一致，未产生实际变化。",
-                    changed);
-                if (changed)
-                {
-                    observation.AddTargetRef(ExcelComSupport.FullAddress(worksheet.Name, "A1"));
-                }
-                JObject data = new JObject();
-                data["sheet"] = worksheet.Name;
-                data["activated"] = activated;
-                data["before"] = before;
-                data["after"] = after;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "冻结窗格/网格线/缩放/视图模式属于窗口状态，区域快照无法撤销。");
-                return OperationResult.Succeed(
-                    changed ? "视图设置已更新。" : "视图设置未发生变化。",
-                    data,
-                    observation);
-            }
-            finally
-            {
-                ComHelper.Release(activeSheetObject, window, worksheet, workbook);
-            }
-        }
-
-        private static JObject ReadWindowState(Excel.Worksheet worksheet, Excel.Window window)
-        {
-            JObject state = new JObject();
-            state["freezePanes"] = window.FreezePanes;
-            state["splitRow"] = window.SplitRow;
-            state["splitColumn"] = window.SplitColumn;
-            state["displayGridlines"] = window.DisplayGridlines;
-            state["displayHeadings"] = window.DisplayHeadings;
-            state["zoom"] = Convert.ToInt32(window.Zoom, CultureInfo.InvariantCulture);
-            state["view"] = WindowViewText(window.View);
-            return state;
-        }
-
-        private static string WindowViewText(Excel.XlWindowView view)
-        {
-            switch (view)
-            {
-                case Excel.XlWindowView.xlPageBreakPreview:
-                    return "pageBreakPreview";
-                case Excel.XlWindowView.xlPageLayoutView:
-                    return "pageLayout";
-                default:
-                    return "normal";
-            }
-        }
-
-        private static Excel.XlWindowView MapWindowView(string view)
-        {
-            switch (view)
-            {
-                case "pagebreak":
-                case "pagebreakpreview":
-                case "page_break_preview":
-                    return Excel.XlWindowView.xlPageBreakPreview;
-                case "pagelayout":
-                case "page_layout":
-                    return Excel.XlWindowView.xlPageLayoutView;
-                default:
-                    return Excel.XlWindowView.xlNormalView;
-            }
-        }
-
         private static OperationResult ExecutePrintSetup(Excel.Application application, JObject arguments)
         {
             string action = ExcelArgumentReader.GetTrimmedString(arguments, "action", "operation")
@@ -231,16 +25,15 @@ namespace Xlsx
             }
 
             string sheetName = ExcelArgumentReader.GetSheetName(arguments);
+            bool sheetDefaulted = string.IsNullOrWhiteSpace(sheetName);
             Excel.Workbook workbook = null;
             Excel.Worksheet worksheet = null;
-            object activeSheetObject = null;
             bool activated = false;
             try
             {
                 workbook = ExcelComSupport.RequireActiveWorkbook(application);
-                worksheet = string.IsNullOrWhiteSpace(sheetName)
-                    ? ExcelComSupport.RequireActiveWorksheet(application)
-                    : RangeResolver.ResolveWorksheet(application, workbook, sheetName, false);
+                // P0：未显式指定工作表时固定使用第一张表；PageSetup 直接作用于目标表，无需激活。
+                worksheet = RangeResolver.ResolveWorksheet(application, workbook, sheetName, false);
 
                 if (action == "set")
                 {
@@ -251,22 +44,12 @@ namespace Xlsx
                     ExcelComSupport.EnsureWritable(application, workbook, worksheet, "excel_print_setup");
                 }
 
-                activeSheetObject = application.ActiveSheet;
-                Excel.Worksheet activeSheet = activeSheetObject as Excel.Worksheet;
-                bool isActive = activeSheet != null &&
-                                string.Equals(activeSheet.Name, worksheet.Name, StringComparison.Ordinal);
-                ComHelper.Release(activeSheet);
-                if (!isActive)
-                {
-                    application.Guard(delegate { worksheet.Activate(); });
-                    activated = true;
-                }
-
                 JObject before = ReadPageSetup(worksheet);
                 if (action == "get")
                 {
                     JObject getData = new JObject();
                     getData["sheet"] = worksheet.Name;
+                    getData["sheetDefaulted"] = sheetDefaulted;
                     getData["activated"] = activated;
                     getData["pageSetup"] = before;
                     string summary = "已读取工作表「" + worksheet.Name + "」打印设置。";
@@ -276,7 +59,6 @@ namespace Xlsx
 
                 Excel.PageSetup pageSetup = null;
                 List<string> warnings = new List<string>();
-                int applied = 0;
                 try
                 {
                     pageSetup = worksheet.PageSetup;
@@ -284,7 +66,7 @@ namespace Xlsx
                     string printArea = ExcelArgumentReader.GetString(arguments, "printArea");
                     if (printArea.Length > 0)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "printArea",
                             delegate
@@ -295,7 +77,7 @@ namespace Xlsx
                     string titleRows = ExcelArgumentReader.GetString(arguments, "printTitleRows", "titleRows");
                     if (titleRows.Length > 0)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "printTitleRows",
                             delegate
@@ -309,7 +91,7 @@ namespace Xlsx
                         "titleColumns");
                     if (titleColumns.Length > 0)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "printTitleColumns",
                             delegate
@@ -322,7 +104,7 @@ namespace Xlsx
                         .ToLowerInvariant();
                     if (orientation.Length > 0)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "orientation",
                             delegate
@@ -336,7 +118,7 @@ namespace Xlsx
                     string paperSize = ExcelArgumentReader.GetTrimmedString(arguments, "paperSize");
                     if (paperSize.Length > 0)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "paperSize",
                             delegate { pageSetup.PaperSize = MapPaperSize(paperSize); });
@@ -356,7 +138,7 @@ namespace Xlsx
                         "fitTall");
                     if (hasFitWide || hasFitTall)
                     {
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "fitToPages",
                             delegate
@@ -377,19 +159,19 @@ namespace Xlsx
                         int zoom;
                         if (ExcelArgumentReader.TryGetInt(arguments, out zoom, "zoom") && zoom > 0)
                         {
-                            applied += TryApplyPageSetup(
+                            TryApplyPageSetup(
                                 warnings,
                                 "zoom",
                                 delegate { pageSetup.Zoom = ClampInt(zoom, 10, 400); });
                         }
                     }
 
-                    applied += ApplyMargin(pageSetup, arguments, "topMargin", "top", warnings);
-                    applied += ApplyMargin(pageSetup, arguments, "bottomMargin", "bottom", warnings);
-                    applied += ApplyMargin(pageSetup, arguments, "leftMargin", "left", warnings);
-                    applied += ApplyMargin(pageSetup, arguments, "rightMargin", "right", warnings);
-                    applied += ApplyMargin(pageSetup, arguments, "headerMargin", "header", warnings);
-                    applied += ApplyMargin(pageSetup, arguments, "footerMargin", "footer", warnings);
+                    ApplyMargin(pageSetup, arguments, "topMargin", "top", warnings);
+                    ApplyMargin(pageSetup, arguments, "bottomMargin", "bottom", warnings);
+                    ApplyMargin(pageSetup, arguments, "leftMargin", "left", warnings);
+                    ApplyMargin(pageSetup, arguments, "rightMargin", "right", warnings);
+                    ApplyMargin(pageSetup, arguments, "headerMargin", "header", warnings);
+                    ApplyMargin(pageSetup, arguments, "footerMargin", "footer", warnings);
 
                     if (ExcelArgumentReader.Has(arguments, "centerHorizontally") ||
                         ExcelArgumentReader.Has(arguments, "centerHorizontal"))
@@ -399,7 +181,7 @@ namespace Xlsx
                             false,
                             "centerHorizontally",
                             "centerHorizontal");
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "centerHorizontally",
                             delegate { pageSetup.CenterHorizontally = center; });
@@ -412,7 +194,7 @@ namespace Xlsx
                             false,
                             "centerVertically",
                             "centerVertical");
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "centerVertically",
                             delegate { pageSetup.CenterVertically = center; });
@@ -423,7 +205,7 @@ namespace Xlsx
                             arguments,
                             false,
                             "printGridlines");
-                        applied += TryApplyPageSetup(
+                        TryApplyPageSetup(
                             warnings,
                             "printGridlines",
                             delegate { pageSetup.PrintGridlines = printGridlines; });
@@ -447,10 +229,10 @@ namespace Xlsx
 
                 JObject data = new JObject();
                 data["sheet"] = worksheet.Name;
+                data["sheetDefaulted"] = sheetDefaulted;
                 data["activated"] = activated;
                 data["before"] = before;
                 data["after"] = after;
-                data["appliedCount"] = applied;
                 data["warnings"] = new JArray(warnings.ToArray());
                 ExcelUndoScope.RecordUnavailable(
                     data,
@@ -459,7 +241,6 @@ namespace Xlsx
                 if (warnings.Count > 0)
                 {
                     return OperationResult.PartialApplied(
-                        applied,
                         "部分打印设置未生效：" + string.Join("；", warnings.ToArray()) +
                         " 请先确认打印机可用、工作表未保护，再人工修正。",
                         observation,
@@ -473,7 +254,7 @@ namespace Xlsx
             }
             finally
             {
-                ComHelper.Release(activeSheetObject, worksheet, workbook);
+                ComHelper.Release(worksheet, workbook);
             }
         }
 

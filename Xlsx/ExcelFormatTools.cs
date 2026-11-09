@@ -22,6 +22,7 @@ namespace Xlsx
             string sheetName;
             string localAddress;
             RangeResolver.SplitAddress(address, out sheetName, out localAddress);
+            bool sheetDefaulted = string.IsNullOrWhiteSpace(sheetName);
 
             Excel.Workbook workbook = null;
             Excel.Worksheet worksheet = null;
@@ -30,7 +31,7 @@ namespace Xlsx
             try
             {
                 workbook = ExcelComSupport.RequireActiveWorkbook(application);
-                if (!string.IsNullOrWhiteSpace(sheetName))
+                if (!sheetDefaulted)
                 {
                     worksheet = ExcelComSupport.FindWorksheet(workbook, sheetName);
                     if (worksheet == null)
@@ -40,13 +41,8 @@ namespace Xlsx
                 }
                 else
                 {
-                    object active = application.ActiveSheet;
-                    worksheet = active as Excel.Worksheet;
-                    if (worksheet == null)
-                    {
-                        ComHelper.Release(active);
-                        return Fail(OfficeErrorCode.DOC_NOT_OPEN, "当前活动对象不是工作表。");
-                    }
+                    // P0：未显式指定工作表时固定使用第一张表，不读取用户当前 Sheet。
+                    worksheet = ExcelComSupport.FirstWorksheet(workbook);
                 }
 
                 ExcelComSupport.EnsureWritable(application, workbook, worksheet, "excel_format_range");
@@ -78,6 +74,7 @@ namespace Xlsx
                     chartData["targetType"] = "chart";
                     chartData["chartName"] = chartName;
                     chartData["sheet"] = worksheet.Name;
+                    chartData["sheetDefaulted"] = sheetDefaulted;
                     Observation chartObservation = Observation.Create(
                         "format_chart",
                         "已格式化图表「" + chartName + "」。",
@@ -118,6 +115,7 @@ namespace Xlsx
                     JObject data = new JObject();
                     data["targetType"] = "range";
                     data["sheet"] = worksheet.Name;
+                    data["sheetDefaulted"] = sheetDefaulted;
                     data["address"] = rangeAddress;
                     data["style"] = ExcelArgumentReader.GetString(arguments, "style");
 

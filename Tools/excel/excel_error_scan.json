@@ -1,11 +1,11 @@
 {
   "id": "excel_error_scan",
   "name": "excel_error_scan",
-  "description": "扫描 #REF!、#N/A、#DIV/0!、#VALUE!、#NAME?、#NUM!、#NULL! 等错误单元格，返回工作表、完整地址、单元格公式、错误类型与错误分类统计。只读工具，changed=false。示例：sheetName=\"数据\", maxResults=500；或传 range=\"数据!A1:H200\" 仅扫描指定区域。",
   "appType": "excel",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": false, "description": "限定扫描区域（如 Data!A1:H200）；省略则扫描工作簿全部工作表。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "仅扫描指定工作表；与 range 二选一。" },
     { "name": "includeHidden", "type": "boolean", "required": false, "description": "未指定 range/sheetName 时是否扫描隐藏工作表，默认 true。" },

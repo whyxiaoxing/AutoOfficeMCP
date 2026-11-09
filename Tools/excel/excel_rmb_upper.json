@@ -1,11 +1,11 @@
 {
   "id": "excel_rmb_upper",
   "name": "excel_rmb_upper",
-  "description": "人民币金额转中文大写列。输入支持数值或文本金额（可含 ￥/¥、千分位逗号、元/圆 后缀、全角数字），输出如「壹仟贰佰叁拾肆元伍角陆分」「零元整」，自动处理负数（负）、零元零角分、角/分省略与整。默认写回源区域右侧同尺寸列，并设为文本格式。示例：range=\"报销!C2:C50\", outputColumn=\"D\"；group 无。传 write=false 仅预览。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "金额源区域，如 报销!C2:C50。" },
     { "name": "outputColumn", "type": "string", "required": false, "description": "输出起始列（列字母/列号/源表头名）；默认源区域右侧一列。" },
     { "name": "outputSheet", "type": "string", "required": false, "description": "输出工作表；默认与源区域同一工作表。" },

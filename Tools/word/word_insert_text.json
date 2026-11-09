@@ -1,11 +1,22 @@
 {
   "id": "word_insert_text",
   "name": "word_insert_text",
-  "description": "在光标/文档开头/文档末尾插入文本；末尾使用 Content.InsertAfter，不额外新建段落（换行符来自 content 本身）。超过 32K 字符分块写入，TypeText→Range.Text→InsertAfter 三级降级，并回读核验。示例：word_insert_text {\"position\":\"end\",\"content\":\"\\r第二章\\r\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "content",
       "type": "string",
@@ -16,7 +27,25 @@
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "cursor/start/end，默认 cursor。"
+      "description": "cursor/start/end/paragraph；单工具省略时默认 end，office_batch 内省略时保持 cursor。"
+    },
+    {
+      "name": "paragraphIndex",
+      "type": "integer",
+      "required": false,
+      "description": "position=paragraph 时的 1 基段号；插入到该段起点之前，段落分隔由 content 中的换行决定。"
+    },
+    {
+      "name": "ensureNewParagraph",
+      "type": "boolean",
+      "required": false,
+      "description": "position=end 时有效，默认 false；true 时若最后一段非空且 content 不以换行开头，先补一个前导段落标记，避免新内容并入上一段。"
+    },
+    {
+      "name": "trimTrailingBreak",
+      "type": "boolean",
+      "required": false,
+      "description": "position=end 时有效，默认 false；true 时去掉 content 末尾多余的 \\r，避免留下尾部空段。"
     }
   ]
 }

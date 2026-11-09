@@ -29,11 +29,20 @@ namespace Office.WordTools
             string position = (args.GetOptionalString("position", "start") ?? "start").Trim().ToLowerInvariant();
             int levels = args.GetOptionalInt("levels", 3);
             bool includePageNumbers = args.GetOptionalBool("includePageNumbers", true);
-            if (position != "start" && position != "cursor" && position != "end")
+            bool updateAfterInsert = args.GetOptionalBool("updateAfterInsert", true);
+            int? paragraphIndex = args.GetOptionalInt("paragraphIndex");
+            if (position != "start" && position != "cursor" && position != "end" &&
+                position != "paragraph")
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "position 只支持 start/cursor/end，收到 " + position + "。");
+                    "position 只支持 start/cursor/end/paragraph，收到 " + position + "。");
+            }
+            if (position == "paragraph" && !paragraphIndex.HasValue)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。");
             }
             if (levels < 1 || levels > 9)
             {
@@ -48,7 +57,7 @@ namespace Office.WordTools
                 false,
                 delegate(Word.Document document)
                 {
-                    return SelectTocTarget(application, document, position);
+                    return SelectTocTarget(application, document, position, paragraphIndex);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -102,27 +111,59 @@ namespace Office.WordTools
                             ref useHyperlinks,
                             ref hidePageNumbersInWeb,
                             ref useOutlineLevels);
-                        toc.Update();
-                        toc.UpdatePageNumbers();
-
                         int newCount = contents.Count;
+                        OperationResult refreshResult = null;
+                        if (updateAfterInsert)
+                        {
+                            // 目录刷新统一走现有 word_field_update_all includeToc=true，不新增 toc.Update 入口。
+                            JObject refreshArguments = new JObject();
+                            refreshArguments["includeToc"] = true;
+                            refreshResult = HandleFieldUpdateAll(application, refreshArguments);
+                        }
+
                         tocRange = toc.Range;
                         string tocText = tocRange == null ? string.Empty : (tocRange.Text ?? string.Empty);
                         JObject data = new JObject();
                         data["position"] = position;
+                        data["paragraphIndex"] = paragraphIndex.HasValue ? paragraphIndex.Value : 0;
                         data["levels"] = levels;
                         data["includePageNumbers"] = includePageNumbers;
+                        data["updateAfterInsert"] = updateAfterInsert;
                         data["tablesOfContentsCount"] = newCount;
                         data["previousTocCount"] = existingCount;
                         data["tocRangeStart"] = tocRange == null ? 0 : tocRange.Start;
                         data["tocRangeEnd"] = tocRange == null ? 0 : tocRange.End;
                         data["tocTextPreview"] = WordComUtil.NormalizePreview(tocText, 240);
+                        if (refreshResult != null)
+                        {
+                            data["fieldUpdateSucceeded"] = refreshResult.Success;
+                            data["fieldUpdateMessage"] = refreshResult.UserMessage;
+                            if (refreshResult.Data != null)
+                            {
+                                data["refreshFieldCount"] =
+                                    refreshResult.Data.Value<int?>("fieldCount") ?? 0;
+                                data["refreshTocCount"] =
+                                    refreshResult.Data.Value<int?>("tocCount") ?? 0;
+                            }
+                            if (!refreshResult.Success)
+                            {
+                                return WordWriteResult.Fail(
+                                    OfficeErrorCode.PARTIAL_APPLY,
+                                    "目录已生成，但 word_field_update_all 刷新失败：" +
+                                    refreshResult.UserMessage +
+                                    " 可稍后单独调用 word_field_update_all includeToc=true 重试。",
+                                    data,
+                                    true);
+                            }
+                        }
 
                         bool changed = true;
-                        WordWriteResult result = WordWriteResult.Ok(
-                            "已生成 " + levels + " 级目录（原有目录 " + existingCount + " 个已先删除），并调用 Update/UpdatePageNumbers。",
-                            data,
-                            changed);
+                        string message = "已生成 " + levels + " 级目录（原有目录 " + existingCount +
+                                         " 个已先删除）";
+                        message += updateAfterInsert
+                            ? "，并已通过 word_field_update_all includeToc=true 刷新域与目录。"
+                            : "；updateAfterInsert=false，未刷新，请稍后调用 word_field_update_all 刷新。";
+                        WordWriteResult result = WordWriteResult.Ok(message, data, changed);
                         result.AddTargetRef("Word:TOC");
                         return result;
                     }
@@ -310,12 +351,20 @@ namespace Office.WordTools
                 });
         }
 
+        /// <summary>
+        /// 工具写入页码块使用的书签。清理时只删除该块，默认不碰用户自有的 PAGE/NUMPAGES 域。
+        /// </summary>
+        private const string ManagedPageNumberBookmark = "AUTOOFMCP_PAGENUMBERS";
+
         private OperationResult HandleHeaderFooter(Word.Application application, JObject arguments)
         {
             WordArguments args = new WordArguments(arguments);
             string headerText = args.Has("headerText") ? args.GetOptionalString("headerText", string.Empty) : null;
             string footerText = args.Has("footerText") ? args.GetOptionalString("footerText", string.Empty) : null;
             string pageNumbers = (args.GetOptionalString("pageNumbers", "none") ?? "none").Trim();
+            bool pageNumbersProvided = args.Has("pageNumbers");
+            bool replaceExisting = args.GetOptionalBool("replaceExisting", true);
+            bool clearForeignPageFields = args.GetOptionalBool("clearForeignPageFields", false);
             string pageNumberTarget = (args.GetOptionalString("pageNumberTarget", "footer") ?? "footer")
                 .Trim().ToLowerInvariant();
             string headerType = (args.GetOptionalString("headerType", "primary") ?? "primary")
@@ -325,11 +374,14 @@ namespace Office.WordTools
 
             bool pageNumberRequested = !string.IsNullOrWhiteSpace(pageNumbers) &&
                                        !string.Equals(pageNumbers, "none", StringComparison.OrdinalIgnoreCase);
-            if (headerText == null && footerText == null && !pageNumberRequested && !linkToPrevious.HasValue)
+            // 显式 pageNumbers="none" 仍是一次页码操作：只清理工具自己写入的书签块。
+            bool pageNumberOperation = pageNumbersProvided || clearForeignPageFields;
+            if (headerText == null && footerText == null && !pageNumberOperation && !linkToPrevious.HasValue)
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "word_header_footer 至少需要 headerText/footerText/pageNumbers/linkToPrevious 之一。");
+                    "word_header_footer 至少需要 headerText/footerText/pageNumbers/" +
+                    "clearForeignPageFields/linkToPrevious 之一。");
             }
             if (pageNumbers != "none" && pageNumbers != "page" && pageNumbers != "x" &&
                 pageNumbers != "x/y" && pageNumbers != "xOfY" && pageNumbers != "pageOfPages" &&
@@ -358,79 +410,210 @@ namespace Office.WordTools
                 delegate(Word.Document document, WordWriteTarget target)
                 {
                     Word.Sections sections = null;
-                    Word.Section section = null;
-                    Word.HeadersFooters headers = null;
-                    Word.HeadersFooters footers = null;
-                    Word.HeaderFooter header = null;
-                    Word.HeaderFooter footer = null;
+                    Word.Section requestedSection = null;
+                    Word.HeadersFooters requestedHeaders = null;
+                    Word.HeadersFooters requestedFooters = null;
+                    Word.HeaderFooter requestedHeader = null;
+                    Word.HeaderFooter requestedFooter = null;
+                    Word.Section headerOwnerSection = null;
+                    Word.Section footerOwnerSection = null;
+                    Word.HeadersFooters headerOwnerHeaders = null;
+                    Word.HeadersFooters footerOwnerFooters = null;
+                    Word.HeaderFooter headerTarget = null;
+                    Word.HeaderFooter footerTarget = null;
                     Word.Range headerRange = null;
                     Word.Range footerRange = null;
                     try
                     {
                         sections = document.Sections;
-                        section = sections[sectionIndex];
-                        headers = section.Headers;
-                        footers = section.Footers;
-                        Word.WdHeaderFooterIndex footerIndex = MapHeaderFooterIndex(headerType);
-                        header = headers[footerIndex];
-                        footer = footers[footerIndex];
-                        headerRange = header.Range;
-                        footerRange = footer.Range;
+                        requestedSection = sections[sectionIndex];
+                        requestedHeaders = requestedSection.Headers;
+                        requestedFooters = requestedSection.Footers;
+                        Word.WdHeaderFooterIndex headerFooterIndex = MapHeaderFooterIndex(headerType);
+                        requestedHeader = requestedHeaders[headerFooterIndex];
+                        requestedFooter = requestedFooters[headerFooterIndex];
 
+                        bool headerLinkToPreviousBefore = SafeReadLinkToPrevious(requestedHeader);
+                        bool footerLinkToPreviousBefore = SafeReadLinkToPrevious(requestedFooter);
+                        // Exists=false 只说明该节尚无独立 part；写入 owner/自身 Range 时由 Word 创建。
+                        bool headerExistsBefore = SafeReadExists(requestedHeader);
+                        bool footerExistsBefore = SafeReadExists(requestedFooter);
+                        JArray warnings = new JArray();
+
+                        // 显式解链必须发生在写入之前：Word 会为当前节创建独立 part，
+                        // 之后的写入不会再落到继承的（共享）页眉页脚故事。
+                        if (linkToPrevious.HasValue)
+                        {
+                            TrySetLinkToPrevious(requestedHeader, linkToPrevious.Value, warnings);
+                            TrySetLinkToPrevious(requestedFooter, linkToPrevious.Value, warnings);
+                        }
+
+                        bool explicitUnlink = linkToPrevious.HasValue && !linkToPrevious.Value;
+                        bool pageNumberTargetIsHeader =
+                            string.Equals(pageNumberTarget, "header", StringComparison.OrdinalIgnoreCase);
+                        bool headerWriteNeeded = headerText != null ||
+                                                 (pageNumberOperation && pageNumberTargetIsHeader);
+                        bool footerWriteNeeded = footerText != null ||
+                                                 (pageNumberOperation && !pageNumberTargetIsHeader);
+
+                        // 链接节（LinkToPrevious=true）写入时解析到拥有页眉页脚 part 的 owner 节，
+                        // 避免 7 个链接节反复修改同一个页脚 part。
+                        int headerOwnerSectionIndex = sectionIndex;
+                        int footerOwnerSectionIndex = sectionIndex;
+                        // 显式解链成功（读回 LinkToPrevious=false）时直接写当前节；
+                        // 若 Word 拒绝解链（仍为 true），退化为 owner 解析，避免继续向继承 Range 追加。
+                        if (headerWriteNeeded &&
+                            (!explicitUnlink || SafeReadLinkToPrevious(requestedHeader)))
+                        {
+                            headerOwnerSectionIndex = ResolveHeaderFooterOwnerSection(
+                                sections, sectionIndex, headerFooterIndex, true);
+                        }
+                        if (footerWriteNeeded &&
+                            (!explicitUnlink || SafeReadLinkToPrevious(requestedFooter)))
+                        {
+                            footerOwnerSectionIndex = ResolveHeaderFooterOwnerSection(
+                                sections, sectionIndex, headerFooterIndex, false);
+                        }
+
+                        bool wasLinked = headerOwnerSectionIndex != sectionIndex ||
+                                         footerOwnerSectionIndex != sectionIndex;
+                        int resolvedSectionIndex = pageNumberOperation
+                            ? (pageNumberTargetIsHeader ? headerOwnerSectionIndex : footerOwnerSectionIndex)
+                            : (headerText != null ? headerOwnerSectionIndex : footerOwnerSectionIndex);
+
+                        // 只从 owner 节取写入目标；不能对链接节的继承 Range 追加内容。
+                        headerOwnerSection = sections[headerOwnerSectionIndex];
+                        headerOwnerHeaders = headerOwnerSection.Headers;
+                        headerTarget = headerOwnerHeaders[headerFooterIndex];
+                        footerOwnerSection = sections[footerOwnerSectionIndex];
+                        footerOwnerFooters = footerOwnerSection.Footers;
+                        footerTarget = footerOwnerFooters[headerFooterIndex];
+
+                        headerRange = headerTarget.Range;
+                        footerRange = footerTarget.Range;
                         string beforeHeader = WordComUtil.NormalizePreview(headerRange.Text, 200);
                         string beforeFooter = WordComUtil.NormalizePreview(footerRange.Text, 200);
                         int beforeHeaderFields = CountFields(headerRange);
                         int beforeFooterFields = CountFields(footerRange);
-                        JArray warnings = new JArray();
+                        int beforeTargetFields = pageNumberTargetIsHeader
+                            ? beforeHeaderFields
+                            : beforeFooterFields;
 
-                        if (linkToPrevious.HasValue)
-                        {
-                            TrySetLinkToPrevious(header, linkToPrevious.Value, warnings);
-                            TrySetLinkToPrevious(footer, linkToPrevious.Value, warnings);
-                        }
                         if (headerText != null)
                         {
-                            header.Range.Text = WordFormatUtil.NormalizeForWord(headerText);
+                            headerRange.Text = WordFormatUtil.NormalizeForWord(headerText);
                         }
                         if (footerText != null)
                         {
-                            footer.Range.Text = WordFormatUtil.NormalizeForWord(footerText);
+                            footerRange.Text = WordFormatUtil.NormalizeForWord(footerText);
                         }
-                        if (pageNumberRequested)
+
+                        bool clearedToolBlock = false;
+                        bool clearedForeignFields = false;
+                        int removedForeignFields = 0;
+                        if (pageNumberOperation)
                         {
-                            Word.HeaderFooter targetFooter =
-                                pageNumberTarget == "header" ? header : footer;
-                            AppendPageNumberFields(document, targetFooter, pageNumbers);
+                            Word.HeaderFooter pageNumberHeaderFooter = pageNumberTargetIsHeader
+                                ? headerTarget
+                                : footerTarget;
+                            // 默认 replaceExisting=true：先删除 AUTOOFMCP_PAGENUMBERS 块再写，
+                            // 使页码域是“替换”而不是“追加”；replaceExisting=false 保留旧追加行为。
+                            // 显式 clearForeignPageFields=true 时即使 replaceExisting=false，
+                            // 也必须先移除工具块，避免全清后残留“第 页 共 页”文本。
+                            bool clearToolBlock = !pageNumberRequested || replaceExisting ||
+                                                  clearForeignPageFields;
+                            if (clearToolBlock)
+                            {
+                                clearedToolBlock = ClearToolManagedPageNumbers(pageNumberHeaderFooter);
+                            }
+                            if (clearForeignPageFields)
+                            {
+                                removedForeignFields =
+                                    ClearAllPageNumberFields(pageNumberHeaderFooter);
+                                clearedForeignFields = removedForeignFields > 0;
+                            }
+                            if (pageNumberRequested)
+                            {
+                                int blockStart = GetHeaderFooterContentEnd(pageNumberHeaderFooter);
+                                AppendPageNumberFields(document, pageNumberHeaderFooter, pageNumbers);
+                                if (!MarkPageNumberBlock(pageNumberHeaderFooter, blockStart, warnings))
+                                {
+                                    warnings.Add(
+                                        "页码块书签写入失败：下次 replaceExisting=true 时无法只清理该块。");
+                                }
+                            }
                         }
 
                         ComHelper.Release(headerRange);
                         ComHelper.Release(footerRange);
-                        headerRange = header.Range;
-                        footerRange = footer.Range;
+                        headerRange = null;
+                        footerRange = null;
+                        headerRange = headerTarget.Range;
+                        footerRange = footerTarget.Range;
                         string afterHeader = WordComUtil.NormalizePreview(headerRange.Text, 200);
                         string afterFooter = WordComUtil.NormalizePreview(footerRange.Text, 200);
                         int afterHeaderFields = CountFields(headerRange);
                         int afterFooterFields = CountFields(footerRange);
+                        int afterTargetFields = pageNumberTargetIsHeader
+                            ? afterHeaderFields
+                            : afterFooterFields;
+
+                        bool headerLinkToPreviousAfter = SafeReadLinkToPrevious(requestedHeader);
+                        bool footerLinkToPreviousAfter = SafeReadLinkToPrevious(requestedFooter);
+                        bool headerExistsAfter = SafeReadExists(requestedHeader);
+                        bool footerExistsAfter = SafeReadExists(requestedFooter);
 
                         JObject data = new JObject();
                         data["sectionIndex"] = sectionIndex;
+                        data["resolvedSectionIndex"] = resolvedSectionIndex;
+                        data["ownerSectionIndex"] = resolvedSectionIndex;
+                        data["wasLinked"] = wasLinked;
                         data["headerType"] = headerType;
+                        data["linkToPreviousBefore"] = CreateLinkToPreviousState(
+                            headerLinkToPreviousBefore, footerLinkToPreviousBefore);
+                        data["linkToPreviousAfter"] = CreateLinkToPreviousState(
+                            headerLinkToPreviousAfter, footerLinkToPreviousAfter);
+                        data["headerLinkToPreviousBefore"] = headerLinkToPreviousBefore;
+                        data["headerLinkToPreviousAfter"] = headerLinkToPreviousAfter;
+                        data["footerLinkToPreviousBefore"] = footerLinkToPreviousBefore;
+                        data["footerLinkToPreviousAfter"] = footerLinkToPreviousAfter;
+                        data["headerExistsBefore"] = headerExistsBefore;
+                        data["headerExistsAfter"] = headerExistsAfter;
+                        data["footerExistsBefore"] = footerExistsBefore;
+                        data["footerExistsAfter"] = footerExistsAfter;
+                        data["headerOwnerSectionIndex"] = headerOwnerSectionIndex;
+                        data["footerOwnerSectionIndex"] = footerOwnerSectionIndex;
+                        // Word COM 不暴露 header/footer 的 OOXML part 名（如 footer2.xml），无法可靠读取。
+                        data["partName"] = JValue.CreateNull();
                         data["headerTextBefore"] = beforeHeader;
                         data["headerTextAfter"] = afterHeader;
                         data["footerTextBefore"] = beforeFooter;
                         data["footerTextAfter"] = afterFooter;
+                        data["fieldCountBefore"] = beforeTargetFields;
+                        data["fieldCountAfter"] = afterTargetFields;
                         data["headerFieldCountBefore"] = beforeHeaderFields;
                         data["headerFieldCountAfter"] = afterHeaderFields;
                         data["footerFieldCountBefore"] = beforeFooterFields;
                         data["footerFieldCountAfter"] = afterFooterFields;
                         data["pageNumbers"] = pageNumbers;
                         data["pageNumberTarget"] = pageNumberTarget;
+                        data["replaceExisting"] = replaceExisting;
+                        data["clearForeignPageFields"] = clearForeignPageFields;
+                        data["replacedExisting"] = pageNumberRequested && replaceExisting &&
+                                                   clearedToolBlock;
+                        data["clearedToolBlock"] = clearedToolBlock;
+                        data["clearedForeignFields"] = clearedForeignFields;
+                        data["clearedForeignFieldCount"] = removedForeignFields;
                         data["warnings"] = warnings;
 
                         bool changed = !string.Equals(beforeHeader, afterHeader, StringComparison.Ordinal) ||
                                        !string.Equals(beforeFooter, afterFooter, StringComparison.Ordinal) ||
                                        beforeHeaderFields != afterHeaderFields ||
-                                       beforeFooterFields != afterFooterFields;
+                                       beforeFooterFields != afterFooterFields ||
+                                       headerLinkToPreviousBefore != headerLinkToPreviousAfter ||
+                                       footerLinkToPreviousBefore != footerLinkToPreviousAfter ||
+                                       clearedToolBlock ||
+                                       clearedForeignFields;
                         if (headerText != null &&
                             afterHeader.IndexOf(WordComUtil.NormalizePreview(headerText, 200),
                                 StringComparison.Ordinal) < 0)
@@ -455,29 +638,60 @@ namespace Office.WordTools
                                 data,
                                 changed);
                         }
-                        if (pageNumberRequested && afterFooterFields + afterHeaderFields <=
-                            beforeFooterFields + beforeHeaderFields)
+                        if (pageNumberRequested)
                         {
-                            return WordWriteResult.Fail(
-                                OfficeErrorCode.INVALID_PARAMS,
-                                "页码域写入后未检测到域数量增加（页眉 " + beforeHeaderFields + "→" +
-                                afterHeaderFields + "，页脚 " + beforeFooterFields + "→" +
-                                afterFooterFields + "）。请检查页眉页脚是否受保护。",
-                                data,
-                                changed);
+                            int requiredPageFields = RequiresTwoPageNumberFields(pageNumbers) ? 2 : 1;
+                            bool appendOnly = !replaceExisting && !clearForeignPageFields;
+                            if (appendOnly && afterTargetFields <= beforeTargetFields)
+                            {
+                                return WordWriteResult.Fail(
+                                    OfficeErrorCode.INVALID_PARAMS,
+                                    "页码域写入后未检测到域数量增加（写入目标 " + beforeTargetFields + "→" +
+                                    afterTargetFields + "）。请检查页眉页脚是否受保护。",
+                                    data,
+                                    changed);
+                            }
+                            if (!appendOnly && afterTargetFields < requiredPageFields)
+                            {
+                                return WordWriteResult.Fail(
+                                    OfficeErrorCode.INVALID_PARAMS,
+                                    "页码域写入后域数量不足（写入目标 " + beforeTargetFields + "→" +
+                                    afterTargetFields + "，期望至少 " + requiredPageFields +
+                                    " 个）。请检查页眉页脚是否受保护。",
+                                    data,
+                                    changed);
+                            }
                         }
 
-                        WordWriteResult result = WordWriteResult.Ok(
-                            "已更新第 " + sectionIndex + " 节" + headerType + "页眉页脚" +
-                            (pageNumberRequested ? "并插入页码域（" + pageNumbers + "）" : "") + "。",
-                            data,
-                            changed);
-                        result.AddTargetRef("Word:Section:" + sectionIndex);
+                        string message = "已更新第 " + sectionIndex + " 节" + headerType + "页眉页脚";
+                        if (wasLinked)
+                        {
+                            message += "（链接节解析到第 " + resolvedSectionIndex + " 节）";
+                        }
+                        if (pageNumberRequested)
+                        {
+                            message += "并写入页码域（" + pageNumbers + "）";
+                        }
+                        else if (pageNumberOperation)
+                        {
+                            message += "并清理工具写入的页码块";
+                        }
+                        if (clearedForeignFields)
+                        {
+                            message += "，同时清除了已有 PAGE/NUMPAGES 域";
+                        }
+                        message += "。";
+                        WordWriteResult result = WordWriteResult.Ok(message, data, changed);
+                        result.AddTargetRef("Word:Section:" + resolvedSectionIndex);
                         return result;
                     }
                     finally
                     {
-                        ComHelper.Release(footerRange, headerRange, footer, header, footers, headers, section, sections);
+                        ComHelper.Release(footerRange, headerRange, footerTarget, headerTarget,
+                            footerOwnerFooters, footerOwnerSection,
+                            headerOwnerHeaders, headerOwnerSection,
+                            requestedFooter, requestedHeader, requestedFooters, requestedHeaders,
+                            requestedSection, sections);
                     }
                 });
         }
@@ -1057,7 +1271,7 @@ namespace Office.WordTools
                                        "为防索引漂移按文档倒序重排，验证按文档正序读取。";
                         if (targetIndexes.Count == 0)
                         {
-                            data["appliedCount"] = 0;
+                            data["renumberedCount"] = 0;
                             return WordWriteResult.Ok(
                                 "未检测到自动编号段落，文档未修改。若编号是手工输入的，本工具不会改动。",
                                 data,
@@ -1070,7 +1284,7 @@ namespace Office.WordTools
                         template = templates[1];
 
                         JArray failures = new JArray();
-                        int appliedCount = 0;
+                        int renumberedCount = 0;
                         for (int position = targetIndexes.Count - 1; position >= 0; position--)
                         {
                             int paragraphIndex = targetIndexes[position];
@@ -1093,7 +1307,7 @@ namespace Office.WordTools
                                     ref applyTo,
                                     ref behavior,
                                     ref level);
-                                appliedCount++;
+                                renumberedCount++;
                             }
                             catch (Exception ex)
                             {
@@ -1153,7 +1367,7 @@ namespace Office.WordTools
                             }
                         }
 
-                        data["appliedCount"] = appliedCount;
+                        data["renumberedCount"] = renumberedCount;
                         data["numbering"] = numbering;
                         data["failures"] = failures;
                         if (failures.Count > 0)
@@ -1436,7 +1650,8 @@ namespace Office.WordTools
         private static WordWriteTarget SelectTocTarget(
             Word.Application application,
             Word.Document document,
-            string position)
+            string position,
+            int? paragraphIndex)
         {
             if (position == "start")
             {
@@ -1446,6 +1661,28 @@ namespace Office.WordTools
             {
                 int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
                 return new WordWriteTarget(end, end, "文档末尾", "Word:TOC", false, true);
+            }
+            if (position == "paragraph")
+            {
+                WordComUtil.ValidateParagraphIndex(document, paragraphIndex.Value);
+                Word.Paragraph paragraph = null;
+                Word.Range targetRange = null;
+                try
+                {
+                    paragraph = WordComUtil.GetParagraph(document, paragraphIndex.Value);
+                    targetRange = paragraph.Range;
+                    return new WordWriteTarget(
+                        targetRange.Start,
+                        targetRange.Start,
+                        "第 " + paragraphIndex.Value + " 段",
+                        "Word:Paragraph:" + paragraphIndex.Value,
+                        false,
+                        true);
+                }
+                finally
+                {
+                    ComHelper.Release(targetRange, paragraph);
+                }
             }
             Word.Selection selection = null;
             Word.Range range = null;
@@ -1621,6 +1858,314 @@ namespace Office.WordTools
             }
         }
 
+        private static bool SafeReadLinkToPrevious(Word.HeaderFooter headerFooter)
+        {
+            if (headerFooter == null)
+            {
+                return false;
+            }
+            try
+            {
+                return headerFooter.LinkToPrevious;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool SafeReadExists(Word.HeaderFooter headerFooter)
+        {
+            if (headerFooter == null)
+            {
+                return false;
+            }
+            try
+            {
+                return headerFooter.Exists;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 沿节向前找拥有页眉页脚 part 的 owner 节：LinkToPrevious=false 的节即为 owner。
+        /// Exists=false 的独立节（LinkToPrevious=false）仍属于自身，写入 Range 时 Word 会创建 part，
+        /// 不能回退到继承的共享故事。
+        /// </summary>
+        private static int ResolveHeaderFooterOwnerSection(
+            Word.Sections sections,
+            int sectionIndex,
+            Word.WdHeaderFooterIndex headerFooterIndex,
+            bool isHeader)
+        {
+            if (sections == null)
+            {
+                return sectionIndex;
+            }
+            int current = Math.Max(1, sectionIndex);
+            while (current > 1)
+            {
+                Word.Section candidateSection = null;
+                Word.HeadersFooters candidateCollection = null;
+                Word.HeaderFooter candidate = null;
+                try
+                {
+                    candidateSection = sections[current];
+                    candidateCollection = isHeader ? candidateSection.Headers : candidateSection.Footers;
+                    candidate = candidateCollection[headerFooterIndex];
+                    if (candidate == null)
+                    {
+                        current--;
+                        continue;
+                    }
+                    if (!SafeReadLinkToPrevious(candidate))
+                    {
+                        return current;
+                    }
+                }
+                catch
+                {
+                    // 读取失败时按链接节继续向前解析，避免重复写共享 part。
+                }
+                finally
+                {
+                    ComHelper.Release(candidate, candidateCollection, candidateSection);
+                }
+                current--;
+            }
+            return 1;
+        }
+
+        private static JObject CreateLinkToPreviousState(
+            bool headerLinkToPrevious,
+            bool footerLinkToPrevious)
+        {
+            return new JObject
+            {
+                { "header", headerLinkToPrevious },
+                { "footer", footerLinkToPrevious }
+            };
+        }
+
+        private static int GetHeaderFooterContentEnd(Word.HeaderFooter headerFooter)
+        {
+            if (headerFooter == null)
+            {
+                return 0;
+            }
+            Word.Range range = null;
+            try
+            {
+                range = headerFooter.Range;
+                return range == null ? 0 : Math.Max(0, range.End - 1);
+            }
+            finally
+            {
+                ComHelper.Release(range);
+            }
+        }
+
+        /// <summary>
+        /// 只清理工具自己写入的 AUTOOFMCP_PAGENUMBERS 块（“第 {PAGE} 页 共 {NUMPAGES} 页”）。
+        /// 没有书签时不动用户自有的页脚文本与 PAGE/NUMPAGES 域。
+        /// </summary>
+        private static bool ClearToolManagedPageNumbers(Word.HeaderFooter headerFooter)
+        {
+            if (headerFooter == null)
+            {
+                return false;
+            }
+            Word.Range storyRange = null;
+            Word.Bookmarks bookmarks = null;
+            Word.Bookmark bookmark = null;
+            Word.Range bookmarkRange = null;
+            bool blockDeleted = false;
+            try
+            {
+                storyRange = headerFooter.Range;
+                bookmarks = storyRange.Bookmarks;
+                if (bookmarks == null || !bookmarks.Exists(ManagedPageNumberBookmark))
+                {
+                    return false;
+                }
+                bookmark = bookmarks[ManagedPageNumberBookmark];
+                if (bookmark == null)
+                {
+                    return false;
+                }
+                bookmarkRange = bookmark.Range;
+                if (bookmarkRange != null && bookmarkRange.End > bookmarkRange.Start)
+                {
+                    bookmarkRange.Delete();
+                    blockDeleted = true;
+                }
+                // Range.Delete 通常会连带删除书签；若仍残留则只删书签标记，不碰其余文本。
+                if (bookmarks.Exists(ManagedPageNumberBookmark))
+                {
+                    Word.Bookmark remaining = null;
+                    try
+                    {
+                        remaining = bookmarks[ManagedPageNumberBookmark];
+                        if (remaining != null)
+                        {
+                            remaining.Delete();
+                        }
+                    }
+                    catch
+                    {
+                        // 书签标记清理失败不影响已删除的页码块。
+                    }
+                    finally
+                    {
+                        ComHelper.Release(remaining);
+                    }
+                }
+                return true;
+            }
+            catch
+            {
+                return blockDeleted;
+            }
+            finally
+            {
+                ComHelper.Release(bookmarkRange, bookmark, bookmarks, storyRange);
+            }
+        }
+
+        /// <summary>
+        /// 用 AUTOOFMCP_PAGENUMBERS 书签重新包住本次写入的整块页码内容。
+        /// 若旧书签仍在（replaceExisting=false 的追加场景），先删标记再用扩展范围重建，
+        /// 使书签始终覆盖全部工具写入块，后续 replaceExisting=true 可一次性清理。
+        /// </summary>
+        private static bool MarkPageNumberBlock(
+            Word.HeaderFooter headerFooter,
+            int blockStart,
+            JArray warnings)
+        {
+            if (headerFooter == null)
+            {
+                return false;
+            }
+            Word.Range storyRange = null;
+            Word.Range blockRange = null;
+            Word.Bookmarks bookmarks = null;
+            Word.Bookmark existingBookmark = null;
+            Word.Range existingRange = null;
+            try
+            {
+                storyRange = headerFooter.Range;
+                int blockEnd = storyRange == null ? 0 : Math.Max(0, storyRange.End - 1);
+                if (blockEnd <= blockStart)
+                {
+                    warnings.Add("页码块为空，未创建 AUTOOFMCP_PAGENUMBERS 书签。");
+                    return false;
+                }
+                bookmarks = storyRange.Bookmarks;
+                int start = blockStart;
+                if (bookmarks.Exists(ManagedPageNumberBookmark))
+                {
+                    existingBookmark = bookmarks[ManagedPageNumberBookmark];
+                    if (existingBookmark != null)
+                    {
+                        existingRange = existingBookmark.Range;
+                        if (existingRange != null)
+                        {
+                            start = Math.Min(start, existingRange.Start);
+                        }
+                        // Bookmark.Delete 只删除书签标记，保留旧块文本。
+                        existingBookmark.Delete();
+                    }
+                }
+                blockRange = storyRange.Duplicate;
+                blockRange.SetRange(start, blockEnd);
+                object blockRangeObject = blockRange;
+                bookmarks.Add(ManagedPageNumberBookmark, ref blockRangeObject);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                warnings.Add("创建页码块书签失败：" +
+                             OfficeErrorMapper.DescribeException(ex, OfficeApp.Word));
+                return false;
+            }
+            finally
+            {
+                ComHelper.Release(existingRange, existingBookmark, bookmarks, blockRange, storyRange);
+            }
+        }
+
+        /// <summary>
+        /// 全量倒序删除 PAGE/NUMPAGES/SECTIONPAGES 域，仅在调用方显式传
+        /// clearForeignPageFields=true 时使用；删除域不影响用户的其他页脚文本。
+        /// </summary>
+        private static int ClearAllPageNumberFields(Word.HeaderFooter headerFooter)
+        {
+            if (headerFooter == null)
+            {
+                return 0;
+            }
+            Word.Range storyRange = null;
+            Word.Fields fields = null;
+            int removed = 0;
+            try
+            {
+                storyRange = headerFooter.Range;
+                fields = storyRange.Fields;
+                if (fields == null)
+                {
+                    return 0;
+                }
+                int fieldCount = fields.Count;
+                for (int position = fieldCount; position >= 1; position--)
+                {
+                    Word.Field field = null;
+                    try
+                    {
+                        field = fields[position];
+                        if (field == null)
+                        {
+                            continue;
+                        }
+                        Word.WdFieldType fieldType = field.Type;
+                        if (fieldType == Word.WdFieldType.wdFieldPage ||
+                            fieldType == Word.WdFieldType.wdFieldNumPages ||
+                            fieldType == Word.WdFieldType.wdFieldSectionPages)
+                        {
+                            field.Delete();
+                            removed++;
+                        }
+                    }
+                    catch
+                    {
+                        // 单个域不可读/受保护时跳过，不阻塞其余页码域清理。
+                    }
+                    finally
+                    {
+                        ComHelper.Release(field);
+                    }
+                }
+                return removed;
+            }
+            catch
+            {
+                return removed;
+            }
+            finally
+            {
+                ComHelper.Release(fields, storyRange);
+            }
+        }
+
+        private static bool RequiresTwoPageNumberFields(string format)
+        {
+            string normalized = (format ?? string.Empty).Trim();
+            return !string.Equals(normalized, "page", StringComparison.OrdinalIgnoreCase) &&
+                   !string.Equals(normalized, "x", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static void AppendPageNumberFields(
             Word.Document document,
             Word.HeaderFooter headerFooter,
@@ -1651,6 +2196,8 @@ namespace Office.WordTools
             if (string.Equals(normalized, "第X页共Y页", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(normalized, "chinese", StringComparison.OrdinalIgnoreCase))
             {
+                // 模板拆为“第 X 页”“共 Y 页”两段：X 处显式插 wdFieldPage，Y 处显式插
+                // wdFieldNumPages；不拼接“第 1 页 共 2 页”字符串依赖 Word 自动识别。
                 AppendHeaderFooterText(document, headerFooter, "第 ");
                 AppendHeaderFooterField(document, headerFooter, Word.WdFieldType.wdFieldPage);
                 AppendHeaderFooterText(document, headerFooter, " 页 共 ");

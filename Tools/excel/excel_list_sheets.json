@@ -1,9 +1,10 @@
 {
   "id": "excel_list_sheets",
   "name": "excel_list_sheets",
-  "description": "列出当前工作簿全部工作表：名称、索引、可见性（visible/hidden/veryHidden）、保护状态、UsedRange 地址与行列数。无参数。",
   "appType": "excel",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" }
+  ]
 }

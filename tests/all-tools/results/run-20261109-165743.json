@@ -1,0 +1,74 @@
+{
+  "runId": "20261109-165743",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T16:58:01",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 2,
+    "PASS": 0,
+    "GATED": 1,
+    "FAIL": 0,
+    "SKIP": 0,
+    "ERROR": 1,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "W-37",
+      "tool": "word_insert_text",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "ERROR",
+      "durationSec": 9.65,
+      "errorCode": "",
+      "message": "TypeError: 'Context' object does not support item assignment",
+      "failures": [
+        "Traceback (most recent call last):\n  File \"D:\\Code\\c#\\AutoOfficeMCP\\tests\\all-tools\\run_all.py\", line 352, in run\n    ctx[\"pre\"] = pre\n    ~~~^^^^^^^\nTypeError: 'Context' object does not support item assignment\n"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "2222c602dd0a8df474bdfc367c28eab2811bfff5b823b055dbfaeff13b1ffcef",
+        "size": 37789,
+        "mtimeNs": 1794214667290409200
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "X-01",
+      "tool": "word_insert_text",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 5.59,
+      "errorCode": "INVALID_PARAMS",
+      "message": "position=cursor 只在 office_batch 同一作业内有效；单工具调用请改用 position=paragraph + paragraphIndex。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "outputs": [],
+      "note": "单工具显式 position=cursor 必须拒绝（DEBUG 13.1.8）"
+    }
+  ]
+}

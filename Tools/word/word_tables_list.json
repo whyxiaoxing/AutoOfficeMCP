@@ -1,9 +1,27 @@
 {
   "id": "word_tables_list",
   "name": "word_tables_list",
-  "description": "按文档顺序枚举 doc.Tables：索引/行列数/嵌套层级/是否统一/样式/首行摘要。页眉页脚和文本框中的表格不在该集合。示例：word_tables_list {}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
+    {
+      "name": "includeCellParagraphs",
+      "type": "boolean",
+      "required": false,
+      "description": "是否返回每个单元格的段落区间矩阵，默认 false。开启后返回 cellParagraphs（rows×columns；元素 {paragraphStart, paragraphEnd} 为 1 基闭区间，合并区域为 [合并]）。成本 O(rows×cols×log n)，仅在需要按单元格排除段落时开启。"
+    }
+  ]
 }

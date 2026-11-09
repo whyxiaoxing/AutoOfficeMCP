@@ -1,11 +1,11 @@
 {
   "id": "excel_protect_workbook",
   "name": "excel_protect_workbook",
-  "description": "工作簿结构/窗口保护与工作表细粒度保护。不传 sheetName 时保护/取消工作簿（structure 默认 true，windows 默认 false）；传 sheetName 时保护/取消该工作表，可设置 allowFiltering、allowSorting、allowFormattingCells、allowFormattingColumns/Rows、allowInsertingColumns/Rows/Hyperlinks、allowDeletingColumns/Rows、allowUsingPivotTables。protect=false 或 unprotect=true 表示取消。示例：sheetName=\"Data\", password=\"1234\", allowFiltering=true, allowSorting=true。",
   "appType": "excel",
   "category": "sheet",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "指定时执行工作表级保护；省略时执行工作簿级保护。" },
     { "name": "password", "type": "string", "required": false, "description": "保护密码；取消时必须一致。" },
     { "name": "protect", "type": "boolean", "required": false, "description": "true 保护（默认），false 取消。" },

@@ -1,9 +1,21 @@
 {
   "id": "word_images_list",
   "name": "word_images_list",
-  "description": "分别枚举 InlineShapes 与 Shapes：索引/类型/宽高（磅）/Alt/锚定段/环绕或位置。两套集合必须分开读取；Shapes 可能含非图片对象。示例：word_images_list {}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    }
+  ]
 }

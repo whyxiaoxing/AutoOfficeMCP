@@ -7,103 +7,67 @@ using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 namespace PowerPointe
 {
     /// <summary>
-    /// PowerPoint COM 公共操作：活动演示文稿/幻灯片解析、占位符写入、版式与枚举映射。
-    /// 所有返回的 COM 对象都由调用方在 finally 中 Release。
+    /// PowerPoint COM 公共操作：worker 演示文稿/幻灯片解析、占位符写入、版式与枚举映射。
+    /// OfficeSession.PowerPointPresentation 由 runner 持有，调用方不得 Release；其余返回的 COM 对象由调用方 Release。
     /// </summary>
     internal static class PowerPointComUtil
     {
-        /// <summary>尝试取得活动演示文稿；没有时返回 null，不抛异常。</summary>
+        /// <summary>
+        /// 尝试取得 worker 作业注入的演示文稿；未注入时返回 null，不抛异常。
+        /// 只认 OfficeSession.PowerPointPresentation，禁止回退 application.ActivePresentation。
+        /// </summary>
         public static PowerPoint.Presentation TryGetActivePresentation(PowerPoint.Application application)
         {
-            if (application == null)
-            {
-                return null;
-            }
-            try
-            {
-                return application.ActivePresentation;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            return OfficeSession.PowerPointPresentation;
         }
 
+        /// <summary>
+        /// 取得 worker 作业注入的演示文稿；未注入时返回 INTERNAL_ERROR。
+        /// 只认 OfficeSession.PowerPointPresentation，禁止回退 application.ActivePresentation。
+        /// </summary>
         public static PowerPoint.Presentation RequireActivePresentation(PowerPoint.Application application)
         {
-            PowerPoint.Presentation presentation = null;
-            try
-            {
-                presentation = application.ActivePresentation;
-            }
-            catch (Exception)
-            {
-                presentation = null;
-            }
+            PowerPoint.Presentation presentation = OfficeSession.PowerPointPresentation;
             if (presentation == null)
             {
                 throw new OfficeComException(
-                    OfficeErrorCode.DOC_NOT_OPEN,
-                    "当前没有打开的 PowerPoint 演示文稿。请先打开或新建一个演示文稿后重试。");
+                    OfficeErrorCode.INTERNAL_ERROR,
+                    "worker 作业缺少 PowerPoint 演示文稿上下文。");
             }
             return presentation;
         }
 
         /// <summary>
-        /// 解析 slideIndex：-1 或省略 = 当前页；0 = 第一页；1..N = 1 基索引。
+        /// 解析 slideIndex：0 或负数 = 第一张；1..N = 1 基索引。
+        /// worker 作业没有“当前页”概念，不读取 application.ActiveWindow。
         /// </summary>
         public static PowerPoint.Slide ResolveSlide(
             PowerPoint.Application application,
             PowerPoint.Presentation presentation,
             int slideIndex)
         {
-            if (slideIndex < 0)
+            if (presentation == null)
             {
-                PowerPoint.Slide active = TryGetActiveSlide(application);
-                if (active != null)
-                {
-                    return active;
-                }
-                int count = presentation.Slides.Count;
-                if (count <= 0)
-                {
-                    throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "演示文稿中没有幻灯片。");
-                }
-                return presentation.Slides[count];
+                throw new OfficeComException(
+                    OfficeErrorCode.INTERNAL_ERROR,
+                    "worker 作业缺少 PowerPoint 演示文稿上下文。");
             }
 
-            int index = slideIndex == 0 ? 1 : slideIndex;
             int slideCount = presentation.Slides.Count;
-            if (index < 1 || index > slideCount)
+            if (slideCount <= 0)
+            {
+                throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "演示文稿中没有幻灯片。");
+            }
+
+            int index = slideIndex <= 0 ? 1 : slideIndex;
+            if (index > slideCount)
             {
                 throw new OfficeComException(
                     OfficeErrorCode.INVALID_PARAMS,
                     "slideIndex 超出范围：" + slideIndex.ToString() +
-                    "（当前共 " + slideCount.ToString() + " 张；-1/省略=当前，0=第一张，1..N=1 基索引）。");
+                    "（当前共 " + slideCount.ToString() + " 张；<=0=第一张，1..N=1 基索引）。");
             }
             return presentation.Slides[index];
-        }
-
-        private static PowerPoint.Slide TryGetActiveSlide(PowerPoint.Application application)
-        {
-            try
-            {
-                PowerPoint.DocumentWindow window = application.ActiveWindow;
-                if (window == null)
-                {
-                    return null;
-                }
-                PowerPoint.View view = window.View;
-                if (view == null)
-                {
-                    return null;
-                }
-                return view.Slide as PowerPoint.Slide;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
         }
 
         public static bool SetPlaceholderText(

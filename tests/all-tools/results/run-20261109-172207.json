@@ -1,0 +1,115 @@
+{
+  "runId": "20261109-172207",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:22:16",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 2,
+    "PASS": 2,
+    "GATED": 0,
+    "FAIL": 0,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "E-49",
+      "tool": "excel_numbers_as_text_fix",
+      "app": "excel",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 3.83,
+      "errorCode": "",
+      "message": "文本型数字修复完成：检测 1 个，已修复 1 个。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1a65e964819b8e851660f69f88d5b8c3be1ffc05be2445ed5142f601552dd6a1",
+        "size": 16480,
+        "mtimeNs": 1794216128083659500
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "039e6bf07334a0785c5ac1a9aab361c3a2880577e63953a50ed50c2585fc5eb0",
+        "size": 16471,
+        "mtimeNs": 1794216129971356100
+      },
+      "outputs": [],
+      "note": "带前导零的 007 按 preserveLeadingZeros 设计跳过；用 123 验证修复",
+      "readback": {
+        "excel_read_range": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "address",
+            "cells",
+            "columns",
+            "columnsTruncated",
+            "endRow",
+            "hasMoreRows",
+            "maxColumns",
+            "maxRows",
+            "nextCursor",
+            "observation",
+            "parallel",
+            "returnedColumns",
+            "returnedRows",
+            "rows",
+            "sheet",
+            "sheetDefaulted",
+            "startRow",
+            "totalEstimate",
+            "totalRows",
+            "truncated",
+            "values"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-26",
+      "tool": "ppt_group_shapes",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 6.41,
+      "errorCode": "",
+      "message": "已组合第 1 张幻灯片上的 2 个形状。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "444efb2f81fa16c3e5f83c376b3605be3fc2ba4fec90f68e027900472b6bc576",
+        "size": 58389,
+        "mtimeNs": 1794216130478844300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "251ae6c62ffe715470b28cf126c53a88fc22630037f326293977e9d4b34097be",
+        "size": 58449,
+        "mtimeNs": 1794216132760412800
+      },
+      "outputs": [],
+      "note": "模板形状是占位符，禁用组合；预置两个普通形状后验证",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    }
+  ]
+}

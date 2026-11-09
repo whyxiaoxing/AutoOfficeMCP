@@ -127,7 +127,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(table, tableShape, slide, presentation);
+                ComHelper.Release(table, tableShape, slide);
             }
         }
 
@@ -241,7 +241,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(table, tableShape, slide, presentation);
+                ComHelper.Release(table, tableShape, slide);
             }
         }
 
@@ -437,7 +437,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(table, tableShape, slide, presentation);
+                ComHelper.Release(table, tableShape, slide);
             }
         }
 

@@ -1,0 +1,72 @@
+{
+  "runId": "20261109-165808",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T16:58:25",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 2,
+    "PASS": 1,
+    "GATED": 1,
+    "FAIL": 0,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "W-37",
+      "tool": "word_insert_text",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 6.92,
+      "errorCode": "",
+      "message": "已在文档末尾追加 19 个字符（Content.InsertAfter，不额外新建段落）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "916194517764574675c57d3da42bfcd87819737ae937e78847bc8d0813adb884",
+        "size": 37789,
+        "mtimeNs": 1794214691384837700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "X-01",
+      "tool": "word_insert_text",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 7.13,
+      "errorCode": "INVALID_PARAMS",
+      "message": "position=cursor 只在 office_batch 同一作业内有效；单工具调用请改用 position=paragraph + paragraphIndex。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "outputs": [],
+      "note": "单工具显式 position=cursor 必须拒绝（DEBUG 13.1.8）"
+    }
+  ]
+}

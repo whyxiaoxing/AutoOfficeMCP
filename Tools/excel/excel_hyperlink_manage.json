@@ -1,11 +1,11 @@
 {
   "id": "excel_hyperlink_manage",
   "name": "excel_hyperlink_manage",
-  "description": "管理单元格超链接。action=list 列出区域/工作表超链接（地址、子地址、显示文本、内部/外部）；action=set 在区域左上角单元格设置链接；action=clear 清除区域内全部超链接。type=internal/external/auto；内部链接用 subAddress（如 Sheet2!A1），外部链接用 address（URL/文件路径）。示例：action=\"set\", range=\"目录!B2\", address=\"https://example.com\", displayText=\"官网\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "list（默认）/set/clear。" },
     { "name": "range", "type": "string", "required": false, "description": "目标区域；省略时使用活动工作表（或 sheetName 指定表）的 UsedRange。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "省略 range 时限定工作表。" },

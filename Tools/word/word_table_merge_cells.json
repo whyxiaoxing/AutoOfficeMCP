@@ -1,11 +1,22 @@
 {
   "id": "word_table_merge_cells",
   "name": "word_table_merge_cells",
-  "description": "合并表格矩形区域 (startRow,startCol)-(endRow,endCol)，返回合并后的表格结构摘要；合并后行列索引会变化。示例：word_table_merge_cells {\"tableIndex\":1,\"startRow\":1,\"startCol\":1,\"endRow\":1,\"endCol\":2}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "high",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "tableIndex",
       "type": "integer",

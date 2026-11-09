@@ -1,9 +1,21 @@
 {
   "id": "word_fields_list",
   "name": "word_fields_list",
-  "description": "枚举正文与页眉页脚等故事范围中的域：index/type/code/result/locked/outdated；outdated 仅在结果可证明异常时标记（错误占位、页码越界、正文 PAGE 结果与所在页不符等），并返回 outdatedReason。示例：word_fields_list {}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    }
+  ]
 }

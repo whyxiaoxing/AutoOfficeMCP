@@ -66,7 +66,7 @@
 
 ### 2.4 生效范围
 
-所有 HTTP 业务端点统一认证：`/mcp`、`/xlsx/mcp`、`/word/mcp`、`/ppt/mcp`、`/sse`、`/messages`、`/health`、`/shutdown`、`/files/upload`、`/files/download` 及路由级文件接口。
+所有 HTTP 业务端点统一认证：`/mcp`、`/sse`、`/messages`、`/health`、`/shutdown`、`/files/upload`、`/files/download`，以及文档路由 `/xlsx`、`/word`、`/ppt` 和 `/<路由>/<工具名>`。
 
 > 不再提供 stdio 传输。server 启动后只监听 HTTP/SSE，不占用 stdin/stdout。
 
@@ -80,18 +80,18 @@
 {
   "transport": {
     "bind": "127.0.0.1",
-    "port": 8765,
+    "port": 8010,
     "maxBodyBytes": 8388608
   },
   "server": {
-    "maxInflightPerSession": 1
+    "maxInflightPerSession": 4
   },
   "worker": {
     "concurrencyMode": "balanced",
-    "maxWarmWorkers": 8,
-    "maxWorkersPerUser": 1,
+    "maxWarmWorkers": 10,
+    "maxWorkersPerUser": 2,
     "idleTimeoutSec": 600,
-    "startupTimeoutSec": 30,
+    "startupTimeoutSec": 60,
     "jobTimeoutSec": 300,
     "memoryLimitMb": 0,
     "pipeNamePrefix": "AutoOfficeMCP.Worker",
@@ -124,11 +124,11 @@
   },
   "parallel": {
     "excel": { "maxConcurrency": 2 },
-    "word":  { "maxConcurrency": 1 },
+    "word":  { "maxConcurrency": 2 },
     "ppt":   { "maxConcurrency": 2 },
-    "itemTimeoutSec": 300,
-    "maxQueue": 200,
-    "idempotencyTtlSec": 300
+    "itemTimeoutSec": 600,
+    "maxQueue": 100,
+    "idempotencyTtlSec": 100
   }
 }
 ```
@@ -145,6 +145,8 @@
 ---
 
 ## 4. 配置项速查
+
+> 下表的“默认值”是配置键缺失时代码使用的回退值；当前 `config.json` 的实际取值见第 3 节。
 
 ### 4.1 transport（HTTP/SSE 入口）
 
@@ -219,7 +221,7 @@ worker 固定使用 `WorkerProcessPool`：每个 `userId + app` 一个子进程�
 | `disableAddins` | `true` | worker 启动时是否断开 COM/Office 加载项（`COMAddIns` / `AddIns`）。 |
 | `wordTemplatePath` | `"Templates\\AutoOfficeMCP.dotx"` | Word 新文档使用的专用模板。相对路径以 exe 同目录为基准；模板缺失时返回 `FILE_NOT_FOUND`，不会静默退回 `Normal.dotm`。 |
 
-> 高危工具还需要协议层 `confirm=true` 放行；`security.*` 只是第二道门禁。
+> 部分工具还会在参数层校验 `confirm=true`（如 `excel_run_vba`、`ppt_execute_vba`、`ppt_delete_slide`），由工具执行器自行判断；`security.*` 是配置层门禁。协议层已不再按 `riskLevel` 统一拦截。
 
 ### 4.7 tools（工具开关）
 
@@ -254,7 +256,7 @@ worker 固定使用 `WorkerProcessPool`：每个 `userId + app` 一个子进程�
 ```json
 "transport": {
   "bind": "127.0.0.1",
-  "port": 8765,
+  "port": 8010,
   "maxBodyBytes": 8388608
 }
 ```

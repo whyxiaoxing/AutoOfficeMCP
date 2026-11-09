@@ -1,11 +1,22 @@
 {
   "id": "word_watermark",
   "name": "word_watermark",
-  "description": "文字水印管理：add 在指定节/全部节页眉 Shapes 中创建半透明旋转文字水印（名称前缀 AutoOfficeMCPWatermark_，衬于文字下方）；remove 只删除该前缀的水印；list 只读清点。链接到上一节的页眉不会重复添加。示例：word_watermark {\"action\":\"add\",\"text\":\"内部资料\",\"transparency\":0.5}；删除：{\"action\":\"remove\"}；清点：{\"action\":\"list\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "action",
       "type": "string",

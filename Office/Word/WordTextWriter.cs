@@ -61,6 +61,22 @@ namespace Office.WordTools
             return normalized.Length;
         }
 
+        /// <summary>在指定字符位置（段落起点等）分块插入文本，返回写入长度。</summary>
+        public static int InsertAtPosition(Word.Document document, int position, string text)
+        {
+            string normalized = WordFormatUtil.NormalizeForWord(text);
+            int insertAt = Math.Max(0, position);
+            int offset = 0;
+            while (offset < normalized.Length)
+            {
+                int length = Math.Min(ChunkSize, normalized.Length - offset);
+                string chunk = normalized.Substring(offset, length);
+                InsertChunk(document, insertAt + offset, chunk, false);
+                offset += length;
+            }
+            return normalized.Length;
+        }
+
         public static bool ReplaceAll(
             Word.Find find,
             string findText,

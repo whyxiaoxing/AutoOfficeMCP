@@ -21,6 +21,9 @@ namespace Xlsx
 
         public string SheetName { get; private set; }
 
+        /// <summary>true 表示未显式指定 sheetName，按规则回退到工作簿第一张表。</summary>
+        public bool SheetDefaulted { get; private set; }
+
         public string LocalAddress { get; private set; }
 
         public string FullAddress { get; private set; }
@@ -33,7 +36,8 @@ namespace Xlsx
             Excel.Range range,
             string sheetName,
             string localAddress,
-            bool worksheetCreated)
+            bool worksheetCreated,
+            bool sheetDefaulted)
         {
             Workbook = workbook;
             Worksheet = worksheet;
@@ -42,6 +46,7 @@ namespace Xlsx
             LocalAddress = localAddress ?? string.Empty;
             FullAddress = ExcelComSupport.FullAddress(SheetName, LocalAddress);
             WorksheetCreated = worksheetCreated;
+            SheetDefaulted = sheetDefaulted;
         }
 
         public void Dispose()
@@ -78,6 +83,7 @@ namespace Xlsx
             Excel.Worksheet worksheet = null;
             Excel.Range range = null;
             bool created = false;
+            bool sheetDefaulted = false;
             try
             {
                 workbook = ExcelComSupport.RequireActiveWorkbook(application);
@@ -108,13 +114,9 @@ namespace Xlsx
                 }
                 else
                 {
-                    object active = application.ActiveSheet;
-                    worksheet = active as Excel.Worksheet;
-                    if (worksheet == null)
-                    {
-                        ComHelper.Release(active);
-                        throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "当前活动对象不是工作表。");
-                    }
+                    // P0：未显式指定工作表时固定使用第一张表，不读取用户当前 Sheet。
+                    worksheet = ExcelComSupport.FirstWorksheet(workbook);
+                    sheetDefaulted = true;
                 }
 
                 localAddress = ResolveKeyword(application, worksheet, localAddress);
@@ -140,7 +142,8 @@ namespace Xlsx
                     range,
                     actualSheetName,
                     concreteAddress,
-                    created);
+                    created,
+                    sheetDefaulted);
                 workbook = null;
                 worksheet = null;
                 range = null;
@@ -219,14 +222,8 @@ namespace Xlsx
                 return found;
             }
 
-            object active = application.ActiveSheet;
-            Excel.Worksheet worksheet = active as Excel.Worksheet;
-            if (worksheet == null)
-            {
-                ComHelper.Release(active);
-                throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "当前活动对象不是工作表。");
-            }
-            return worksheet;
+            // P0：未显式指定工作表时固定使用第一张表，不读取用户当前 Sheet。
+            return ExcelComSupport.FirstWorksheet(workbook);
         }
 
         public static Excel.Worksheet CreateWorksheet(Excel.Workbook workbook, string sheetName)
@@ -339,26 +336,6 @@ namespace Xlsx
             }
         }
 
-        public static string CurrentRegionAddress(Excel.Application application)
-        {
-            Excel.Range activeCell = null;
-            Excel.Range region = null;
-            try
-            {
-                activeCell = application.ActiveCell;
-                if (activeCell == null)
-                {
-                    throw new OfficeComException(OfficeErrorCode.INVALID_RANGE, "当前活动工作簿没有活动单元格。");
-                }
-                region = activeCell.CurrentRegion;
-                return region.AddressLocal();
-            }
-            finally
-            {
-                ComHelper.Release(region, activeCell);
-            }
-        }
-
         private static string ResolveKeyword(Excel.Application application, Excel.Worksheet worksheet, string address)
         {
             string key = address.Trim().Trim('{', '}').ToLowerInvariant();
@@ -377,15 +354,7 @@ namespace Xlsx
             }
             if (key == "currenttable" || key == "currentregion")
             {
-                object active = application.ActiveSheet;
-                Excel.Worksheet activeWorksheet = active as Excel.Worksheet;
-                bool isActive = activeWorksheet != null &&
-                                string.Equals(activeWorksheet.Name, worksheet.Name, StringComparison.Ordinal);
-                ComHelper.Release(activeWorksheet, active);
-                if (isActive)
-                {
-                    return CurrentRegionAddress(application);
-                }
+                // P0：worker 作业没有用户活动单元格，currentregion 统一按目标工作表 UsedRange 解析。
                 Excel.Range used = null;
                 try
                 {

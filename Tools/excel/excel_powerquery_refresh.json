@@ -1,11 +1,11 @@
 {
   "id": "excel_powerquery_refresh",
   "name": "excel_powerquery_refresh",
-  "description": "Power Query 管理：action=list 只读列出工作簿中的查询名称与公式；action=refresh（默认）刷新指定 queryName，未指定且 refreshAll=true 时刷新全部查询。工作簿只读时拒绝刷新。示例：action=refresh, queryName=销售数据；或 action=refresh, refreshAll=true。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "refresh（默认）/ list。" },
     { "name": "queryName", "type": "string", "required": false, "description": "要刷新的查询名称；为空时按 refreshAll 处理。" },
     { "name": "refreshAll", "type": "boolean", "required": false, "description": "未指定 queryName 时是否刷新全部查询，默认 true。" }

@@ -1,0 +1,30 @@
+server tools = 202；夹具 workspace = F:\c#2\AutoOfficeMCP\workspace
+开始执行 18 个用例（parallel=3，run=20261109-172058）
+[F] E-49  B         excel_numbers_as_text_fix                 文本型数字修复完成：检测 1 个，已修复 1 个。 | 未检测到文本型数字：None
+[ ] P-02  B         ppt_add_speaker_notes                     已为第 2 张幻灯片添加演讲备注。
+[ ] P-07  B         ppt_clear_slide                           已清空第 2 张幻灯片，共删除 3 个形状。
+[ ] P-08  B         ppt_copy_slide_from_file                  已从 aux-base.pptx 复制第 1 页到第 2 页。
+[ ] P-14  A         ppt_duplicate_slide                       已复制第 1 张幻灯片到第 2 张。
+[ ] P-14  B         ppt_duplicate_slide                       已复制第 1 张幻灯片到第 2 张。
+[ ] P-24  A         ppt_get_thumbnail                         已生成第 1 张幻灯片缩略图（640×480）。
+[F] P-26  B         ppt_group_shapes                         INTERNAL_ERROR 操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。 | 工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。；写工具返回成功但文件未变化（未落盘）；未新增组合形状：[(7, 6)] -> [(7, 6)]
+[ ] P-24  B         ppt_get_thumbnail                         已生成第 1 张幻灯片缩略图（640×360）。
+[F] P-28  A         ppt_insert_chart                         INTERNAL_ERROR 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误
+[F] P-28  B         ppt_insert_chart                         INTERNAL_ERROR 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误
+[ ] P-30  A         ppt_insert_image                          已在第 1 张幻灯片插入图片：image.png。
+[ ] P-30  B         ppt_insert_image                          已在第 1 张幻灯片插入图片：image.png。
+[ ] P-31  A         ppt_insert_shape                          已在第 1 张幻灯片插入形状 Rectangle 1。
+[ ] P-31  B         ppt_insert_shape                          已在第 1 张幻灯片插入形状 Rectangle 7。
+[ ] P-35  A         ppt_insert_text                           已向第 1 张幻灯片插入文本。
+[ ] P-35  B         ppt_insert_text                           已向第 1 张幻灯片插入文本。
+[ ] P-52  B         ppt_set_zorder                            已调整第 1 张幻灯片形状 Picture 2 的层级（3 → 6）。
+
+==== 汇总 ====
+用例 18：PASS 14 / GATED 0 / FAIL 4 / SKIP 0 / ERROR 0，用时 52.8s
+失败 4 个：
+  - E-49 excel_numbers_as_text_fix B: 文本型数字修复完成：检测 1 个，已修复 1 个。 | 未检测到文本型数字：None
+  - P-26 ppt_group_shapes B: 操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。 | 工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。；写工具返回成功但文件未变化（未落盘）；未新增组合形状：[(7, 6)] -> [(7, 6)]
+  - P-28 ppt_insert_chart A: 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状
+  - P-28 ppt_insert_chart B: 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状
+报告：D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-172058.json
+      D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-172058.md

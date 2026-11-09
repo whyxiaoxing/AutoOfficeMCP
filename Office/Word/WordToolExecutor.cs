@@ -119,30 +119,27 @@ namespace Office.WordTools
             return handlers;
         }
 
-        /// <summary>只读工具的统一入口：取得活动文档并保证异常转稳定错误码。</summary>
+        /// <summary>只读工具的统一入口：取得作业注入的 Word 文档并保证异常转稳定错误码。</summary>
         private OperationResult RunReadTool(
             Word.Application application,
             Func<Word.Document, OperationResult> action)
         {
-            Word.Document document = null;
             try
             {
-                document = application.ActiveDocument;
+                // T06：只认 worker 作业通过 OfficeSession.UseWordDocument 注入的上下文，
+                // 不回退 application.ActiveDocument（主线程活动文档可能是另一份文件）。
+                Word.Document document = OfficeSession.WordDocument;
                 if (document == null)
                 {
                     return OperationResult.Failed(
-                        OfficeErrorCode.DOC_NOT_OPEN,
-                        "当前没有活动 Word 文档。请先打开并激活目标文档后重试。");
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "worker 作业缺少 Word 文档上下文：未通过 OfficeSession.UseWordDocument 注入目标文档。");
                 }
                 return action(document);
             }
             catch (Exception ex)
             {
                 return OfficeErrorMapper.ToOperationResult(ex, OfficeApp.Word);
-            }
-            finally
-            {
-                ComHelper.Release(document);
             }
         }
 
@@ -155,15 +152,15 @@ namespace Office.WordTools
             Func<Word.Document, WordWriteTarget, WordWriteResult> action,
             bool useNativeUndo = false)
         {
-            Word.Document document = null;
             try
             {
-                document = application.ActiveDocument;
+                // T06：只认 worker 作业注入的文档上下文，不回退 application.ActiveDocument。
+                Word.Document document = OfficeSession.WordDocument;
                 if (document == null)
                 {
                     return OperationResult.Failed(
-                        OfficeErrorCode.DOC_NOT_OPEN,
-                        "当前没有活动 Word 文档。请先打开并激活目标文档后重试。");
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "worker 作业缺少 Word 文档上下文：未通过 OfficeSession.UseWordDocument 注入目标文档。");
                 }
                 if (!allowReadOnly)
                 {
@@ -178,6 +175,11 @@ namespace Office.WordTools
                     target = WordWriteTargets.None("Word 文档", "Word:Document");
                 }
 
+                // Find 类工具（当前为 word_replace_text）由 WordWriteObservation.FindBasedTools
+                // 自动判定并改用 Word 原生撤销；其余写工具仍开启自定义撤销记录。
+                // useNativeUndo 参数保留为显式兜底（现有调用点的手工传参因此变为冗余，但可兼容编译）。
+                bool nativeUndoEnabled = useNativeUndo || WordWriteObservation.IsFindBasedTool(toolName);
+
                 return WordWriteObservation.Run(
                     application,
                     document,
@@ -187,15 +189,11 @@ namespace Office.WordTools
                     {
                         return action(document, target);
                     },
-                    useNativeUndo);
+                    nativeUndoEnabled);
             }
             catch (Exception ex)
             {
                 return OfficeErrorMapper.ToOperationResult(ex, OfficeApp.Word);
-            }
-            finally
-            {
-                ComHelper.Release(document);
             }
         }
 

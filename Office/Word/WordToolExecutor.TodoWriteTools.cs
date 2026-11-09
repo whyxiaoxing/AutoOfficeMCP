@@ -690,6 +690,7 @@ namespace Office.WordTools
             string replaceText,
             bool matchCase,
             bool matchWholeWord,
+            bool skipToc,
             JObject formatObject)
         {
             WordReplacementFormat format = ParseReplacementFormat(formatObject);
@@ -704,26 +705,37 @@ namespace Office.WordTools
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
+                    int tocCount;
+                    List<ReplaceTextSpan> spans = GetNonTocReplaceTextSpans(document, skipToc, out tocCount);
+                    string beforeText;
                     Word.Range content = null;
                     try
                     {
                         content = document.Content;
-                        string beforeText = content.Text ?? string.Empty;
-                        int expectedCount = WordComUtil.CountOccurrences(
-                            beforeText, findText, matchCase, matchWholeWord);
-                        int position = content.Start;
-                        int replacedCount = 0;
-                        int formatVerifiedCount = 0;
-                        int guard = 0;
-                        int maxReplacements = Math.Max(1000, expectedCount + 10);
-                        string formatFailure = string.Empty;
-                        JArray failures = new JArray();
+                        beforeText = content == null ? string.Empty : (content.Text ?? string.Empty);
+                    }
+                    finally
+                    {
+                        ComHelper.Release(content);
+                    }
 
-                        while (guard < maxReplacements)
+                    int expectedCount = CountOccurrencesInSpans(
+                        document, spans, findText, matchCase, matchWholeWord);
+                    int replacedCount = 0;
+                    int formatVerifiedCount = 0;
+                    int maxReplacements = Math.Max(1000, expectedCount + 10);
+                    string formatFailure = string.Empty;
+                    JArray failures = new JArray();
+
+                    // 从后往前逐段替换：后段长度变化不会移动前段的字符位置；
+                    // 每段仍用 wdFindStop，保证 Find 不越过当前非 TOC Range。
+                    for (int spanIndex = spans.Count - 1; spanIndex >= 0; spanIndex--)
+                    {
+                        int position = spans[spanIndex].Start;
+                        int segmentEnd = spans[spanIndex].End;
+                        while (replacedCount < maxReplacements)
                         {
-                            guard++;
-                            int currentEnd = WordComUtil.GetContentEnd(document);
-                            if (position >= currentEnd)
+                            if (position >= segmentEnd)
                             {
                                 break;
                             }
@@ -733,7 +745,7 @@ namespace Office.WordTools
                             try
                             {
                                 searchRange = WordComUtil.CreateRange(
-                                    document, position, currentEnd);
+                                    document, position, segmentEnd);
                                 find = searchRange.Find;
                                 find.ClearFormatting();
                                 find.Replacement.ClearFormatting();
@@ -758,6 +770,7 @@ namespace Office.WordTools
 
                                 int matchStart = searchRange.Start;
                                 int matchEnd = searchRange.End;
+                                int lengthDelta = (matchEnd - matchStart) - findText.Length;
                                 JArray verification;
                                 bool matched;
                                 ApplyReplacementFormat(searchRange, format, out verification, out matched);
@@ -782,6 +795,8 @@ namespace Office.WordTools
                                 {
                                     break;
                                 }
+                                // 替换可能改变文本长度，当前段搜索上界按实际长度差同步调整。
+                                segmentEnd += lengthDelta;
                                 position = matchEnd;
                             }
                             finally
@@ -789,78 +804,91 @@ namespace Office.WordTools
                                 ComHelper.Release(find, searchRange);
                             }
                         }
-
-                        Word.Range afterContent = null;
-                        string afterText;
-                        try
-                        {
-                            afterContent = document.Content;
-                            afterText = afterContent == null ? string.Empty : (afterContent.Text ?? string.Empty);
-                        }
-                        finally
-                        {
-                            ComHelper.Release(afterContent);
-                        }
-
-                        bool changed = replacedCount > 0 ||
-                                       !string.Equals(beforeText, afterText, StringComparison.Ordinal);
-                        JObject data = new JObject();
-                        data["find"] = findText;
-                        data["replace"] = replaceText ?? string.Empty;
-                        data["matchCase"] = matchCase;
-                        data["matchWholeWord"] = matchWholeWord;
-                        data["format"] = formatObject.DeepClone();
-                        data["replacementCount"] = replacedCount;
-                        data["preScanCount"] = expectedCount;
-                        data["formatVerifiedCount"] = formatVerifiedCount;
-                        data["formatVerified"] = replacedCount > 0 &&
-                                                  formatVerifiedCount == replacedCount;
-                        data["formatFailures"] = failures;
-                        data["documentTextLengthBefore"] = beforeText.Length;
-                        data["documentTextLengthAfter"] = afterText.Length;
-                        data["partialApply"] = !string.IsNullOrWhiteSpace(formatFailure);
-
                         if (!string.IsNullOrWhiteSpace(formatFailure))
                         {
-                            return WordWriteResult.Fail(
-                                OfficeErrorCode.PARTIAL_APPLY,
-                                "带格式替换已执行 " + replacedCount + " 处，但后续格式核验失败：" +
-                                formatFailure + "。不会自动重放，请用 word_read_selection 复核。",
-                                data,
-                                changed);
+                            break;
                         }
-                        if (replacedCount == 0)
-                        {
-                            return WordWriteResult.Ok(
-                                "未找到匹配文本「" + WordComUtil.Truncate(findText, 40) +
-                                "」，文档未修改。",
-                                data,
-                                false);
-                        }
-                        if (replacedCount >= maxReplacements)
-                        {
-                            return WordWriteResult.Fail(
-                                OfficeErrorCode.PARTIAL_APPLY,
-                                "带格式替换达到安全上限 " + maxReplacements +
-                                " 处后停止；请检查替换文本是否再次包含查找文本。",
-                                data,
-                                changed);
-                        }
+                    }
 
-                        WordWriteResult result = WordWriteResult.Ok(
-                            "已带格式替换 " + replacedCount + " 处「" +
-                            WordComUtil.Truncate(findText, 30) + "」→「" +
-                            WordComUtil.Truncate(replaceText, 30) + "」，" +
-                            formatVerifiedCount + " 处格式回读一致。",
-                            data,
-                            true);
-                        result.AddTargetRef("Word:Document");
-                        return result;
+                    string afterText;
+                    Word.Range afterContent = null;
+                    try
+                    {
+                        afterContent = document.Content;
+                        afterText = afterContent == null ? string.Empty : (afterContent.Text ?? string.Empty);
                     }
                     finally
                     {
-                        ComHelper.Release(content);
+                        ComHelper.Release(afterContent);
                     }
+
+                    bool changed = replacedCount > 0 ||
+                                   !string.Equals(beforeText, afterText, StringComparison.Ordinal);
+                    bool tocSkipped = skipToc && tocCount > 0;
+                    JObject data = new JObject();
+                    data["find"] = findText;
+                    data["replace"] = replaceText ?? string.Empty;
+                    data["matchCase"] = matchCase;
+                    data["matchWholeWord"] = matchWholeWord;
+                    data["skipToc"] = skipToc;
+                    data["tocSkipped"] = tocSkipped;
+                    data["tocCount"] = tocCount;
+                    data["format"] = formatObject.DeepClone();
+                    data["replacementCount"] = replacedCount;
+                    data["preScanCount"] = expectedCount;
+                    data["formatVerifiedCount"] = formatVerifiedCount;
+                    data["formatVerified"] = replacedCount > 0 &&
+                                              formatVerifiedCount == replacedCount;
+                    data["formatFailures"] = failures;
+                    data["documentTextLengthBefore"] = beforeText.Length;
+                    data["documentTextLengthAfter"] = afterText.Length;
+                    if (!skipToc && tocCount > 0)
+                    {
+                        data["warning"] =
+                            "skipToc=false：目录可能被修改，请自行调用 " +
+                            "word_field_update_all includeToc=true 刷新目录；本工具不会自动更新目录。";
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(formatFailure))
+                    {
+                        return WordWriteResult.Fail(
+                            OfficeErrorCode.PARTIAL_APPLY,
+                            "带格式替换已执行 " + replacedCount + " 处，但后续格式核验失败：" +
+                            formatFailure + "。不会自动重放，请用 word_read_selection 复核。",
+                            data,
+                            changed);
+                    }
+                    if (replacedCount == 0)
+                    {
+                        return WordWriteResult.Ok(
+                            "未找到匹配文本「" + WordComUtil.Truncate(findText, 40) + "」" +
+                            (tocSkipped ? "（已跳过目录区段）" : string.Empty) + "，文档未修改。",
+                            data,
+                            false);
+                    }
+                    if (replacedCount >= maxReplacements)
+                    {
+                        return WordWriteResult.Fail(
+                            OfficeErrorCode.PARTIAL_APPLY,
+                            "带格式替换达到安全上限 " + maxReplacements +
+                            " 处后停止；请检查替换文本是否再次包含查找文本。",
+                            data,
+                            changed);
+                    }
+
+                    string tocNote = tocSkipped
+                        ? "（已跳过 " + tocCount + " 个目录区段；目录未更新，如需同步请调用 " +
+                          "word_field_update_all includeToc=true）"
+                        : string.Empty;
+                    WordWriteResult result = WordWriteResult.Ok(
+                        "已带格式替换 " + replacedCount + " 处「" +
+                        WordComUtil.Truncate(findText, 30) + "」→「" +
+                        WordComUtil.Truncate(replaceText, 30) + "」，" +
+                        formatVerifiedCount + " 处格式回读一致。" + tocNote,
+                        data,
+                        true);
+                    result.AddTargetRef("Word:Document");
+                    return result;
                 },
                 true);
         }

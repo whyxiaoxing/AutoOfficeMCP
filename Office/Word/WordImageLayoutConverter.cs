@@ -204,14 +204,8 @@ namespace Office.WordTools
             Word.Range range = null;
             try
             {
-                try
-                {
-                    previous = application.ActiveDocument;
-                }
-                catch
-                {
-                    previous = null;
-                }
+                // T06：只读取作业注入的文档上下文，不回退用户 ActiveDocument。
+                previous = OfficeSession.WordDocument;
                 object missing = Type.Missing;
                 floatingShape.Select(ref missing);
                 selection = application.Selection;
@@ -291,7 +285,8 @@ namespace Office.WordTools
                         Console.Error.WriteLine("[word] 恢复活动文档失败：" + ex.Message);
                     }
                 }
-                ComHelper.Release(range, pasted, inlineShapes, content, selection, scratch, previous);
+                // previous 来自 OfficeSession.WordDocument，由 runner 持有，本工具不 Release。
+                ComHelper.Release(range, pasted, inlineShapes, content, selection, scratch);
             }
         }
     }

@@ -84,7 +84,7 @@ namespace Office.WordTools
                         if (_documentOverride != null)
                         {
                             // 测试注入口用：Word 的页眉 Shapes / ContentControls 等操作要求文档窗口处于活动状态。
-                            // 生产路径通过 ActiveDocument 获得目标文档，无需在这里切换。
+                            // worker 通过 OfficeSession.WordDocument 注入目标文档，生产路径不读取 ActiveDocument。
                             try
                             {
                                 _documentOverride.Activate();
@@ -145,21 +145,21 @@ namespace Office.WordTools
             return handlers;
         }
 
-        /// <summary>只读工具的统一入口：取得活动文档并保证异常转稳定错误码。</summary>
+        /// <summary>只读工具的统一入口：取得作业注入的 Word 文档并保证异常转稳定错误码。</summary>
         private OperationResult RunReadTool(
             Word.Application application,
             Func<Word.Document, OperationResult> action)
         {
-            Word.Document document = null;
-            bool releaseDocument = _documentOverride == null;
             try
             {
-                document = _documentOverride ?? application.ActiveDocument;
+                // T06：生产路径只认 worker 注入的 OfficeSession.WordDocument；
+                // _documentOverride 仅用于本机 STA 测试显式注入，不能绕过空上下文检查。
+                Word.Document document = OfficeSession.WordDocument ?? _documentOverride;
                 if (document == null)
                 {
                     return OperationResult.Failed(
-                        OfficeErrorCode.DOC_NOT_OPEN,
-                        "当前没有活动 Word 文档。请先打开并激活目标文档后重试。");
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "worker 作业缺少 Word 文档上下文：未通过 OfficeSession.UseWordDocument 注入目标文档。");
                 }
                 return action(document);
             }
@@ -168,13 +168,7 @@ namespace Office.WordTools
                 Console.Error.WriteLine("[word-ext] 只读工具异常：" + ex);
                 return OfficeErrorMapper.ToOperationResult(ex, OfficeApp.Word);
             }
-            finally
-            {
-                if (releaseDocument)
-                {
-                    ComHelper.Release(document);
-                }
-            }
+            // 文档由 runner（生产）或测试注入方持有，本执行器不 Release。
         }
 
         /// <summary>写入工具的统一入口：目标选择、只读/保护检查、写后观察都由这里兜底。</summary>
@@ -183,18 +177,19 @@ namespace Office.WordTools
             string toolName,
             bool allowReadOnly,
             Func<Word.Document, WordWriteTarget> selectTarget,
-            Func<Word.Document, WordWriteTarget, WordWriteResult> action)
+            Func<Word.Document, WordWriteTarget, WordWriteResult> action,
+            bool useNativeUndo = false)
         {
-            Word.Document document = null;
-            bool releaseDocument = _documentOverride == null;
             try
             {
-                document = _documentOverride ?? application.ActiveDocument;
+                // T06：生产路径只认 worker 注入的 OfficeSession.WordDocument；
+                // _documentOverride 仅用于本机 STA 测试显式注入，不能绕过空上下文检查。
+                Word.Document document = OfficeSession.WordDocument ?? _documentOverride;
                 if (document == null)
                 {
                     return OperationResult.Failed(
-                        OfficeErrorCode.DOC_NOT_OPEN,
-                        "当前没有活动 Word 文档。请先打开并激活目标文档后重试。");
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "worker 作业缺少 Word 文档上下文：未通过 OfficeSession.UseWordDocument 注入目标文档。");
                 }
                 if (!allowReadOnly)
                 {
@@ -217,20 +212,15 @@ namespace Office.WordTools
                     delegate
                     {
                         return action(document, target);
-                    });
+                    },
+                    useNativeUndo || WordWriteObservation.IsFindBasedTool(toolName));
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine("[word-ext] 写入工具异常：" + ex);
                 return OfficeErrorMapper.ToOperationResult(ex, OfficeApp.Word);
             }
-            finally
-            {
-                if (releaseDocument)
-                {
-                    ComHelper.Release(document);
-                }
-            }
+            // 文档由 runner（生产）或测试注入方持有，本执行器不 Release。
         }
 
         private static OperationResult ReadSucceed(

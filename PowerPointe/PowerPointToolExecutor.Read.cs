@@ -15,34 +15,11 @@ namespace PowerPointe
             PowerPoint.Application application,
             JObject arguments)
         {
+            // presentation 来自 worker 作业上下文，由 runner 持有并在作业末尾关闭；工具内不 Release。
             PowerPoint.Presentation presentation = null;
-            PowerPoint.Slide activeSlide = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 int slideCount = presentation.Slides.Count;
-                int activeSlideIndex = -1;
-                try
-                {
-                    PowerPoint.DocumentWindow window = application.ActiveWindow;
-                    if (window != null)
-                    {
-                        PowerPoint.View view = window.View;
-                        if (view != null)
-                        {
-                            activeSlide = view.Slide as PowerPoint.Slide;
-                            if (activeSlide != null)
-                            {
-                                activeSlideIndex = activeSlide.SlideIndex;
-                            }
-                        }
-                        ComHelper.Release(view, window);
-                    }
-                }
-                catch (Exception)
-                {
-                    activeSlideIndex = -1;
-                }
 
                 float slideWidth = PowerPointComUtil.SafeFloat(delegate
                 {
@@ -62,7 +39,6 @@ namespace PowerPointe
                 data["filePath"] = filePath;
                 data["name"] = PowerPointComUtil.SafeString(delegate { return presentation.Name; });
                 data["slideCount"] = slideCount;
-                data["activeSlideIndex"] = activeSlideIndex;
                 data["slideWidth"] = slideWidth;
                 data["slideHeight"] = slideHeight;
                 data["aspectRatio"] = DescribeAspectRatio(slideWidth, slideHeight);
@@ -84,10 +60,6 @@ namespace PowerPointe
                     false,
                     "ppt:" + data.Value<string>("name"),
                     data);
-            }
-            finally
-            {
-                ComHelper.Release(activeSlide, presentation);
             }
         }
 
@@ -130,7 +102,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -162,7 +134,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -171,7 +143,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 JArray layouts = new JArray();
@@ -236,10 +207,6 @@ namespace PowerPointe
                     false,
                     "ppt:" + presentation.Name,
                     data);
-            }
-            finally
-            {
-                ComHelper.Release(presentation);
             }
         }
 
@@ -320,8 +287,8 @@ namespace PowerPointe
                     {
                         return Fail(
                             OfficeErrorCode.INTERNAL_ERROR,
-                            "生成缩略图失败：PowerPoint 窗口可能已最小化、无可用窗口或 COM 导出被阻塞；" +
-                            "请恢复/激活 PowerPoint 窗口后重试。原始错误：" + exportError.Message);
+                            "生成缩略图失败：worker 内 PowerPoint 导出失败或 COM 调用被阻塞。原始错误：" +
+                            exportError.Message);
                     }
                     if (!File.Exists(tempFile))
                     {
@@ -352,7 +319,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -361,7 +328,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 string scope = PowerPointArgumentReader.GetTrimmedString(arguments, "scope");
@@ -468,10 +434,6 @@ namespace PowerPointe
                     "ppt:" + presentation.Name,
                     data);
             }
-            finally
-            {
-                ComHelper.Release(presentation);
-            }
         }
 
         private static OperationResult ExecuteExportPdf(
@@ -479,7 +441,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 string scope = PowerPointArgumentReader.GetTrimmedString(arguments, "scope");
@@ -568,10 +529,6 @@ namespace PowerPointe
                     true,
                     "ppt:" + presentation.Name,
                     data);
-            }
-            finally
-            {
-                ComHelper.Release(presentation);
             }
         }
 
@@ -667,18 +624,7 @@ namespace PowerPointe
                     }
                     ComHelper.Release(tempPresentation);
                 }
-                try
-                {
-                    dynamic windows = source.Windows;
-                    if (Convert.ToInt32((object)windows.Count) > 0)
-                    {
-                        dynamic firstWindow = windows[1];
-                        firstWindow.Activate();
-                    }
-                }
-                catch (Exception)
-                {
-                }
+                // worker 进程不维护窗口，导出后无需激活源演示文稿窗口。
                 TryDeleteFile(tempPptx);
                 TryDeleteFile(tempPdf);
             }

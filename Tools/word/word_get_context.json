@@ -1,9 +1,21 @@
 {
   "id": "word_get_context",
   "name": "word_get_context",
-  "description": "读取 Word 当前上下文：选区字符数/字体/字号/样式/100 字预览，文档总段数与最多 10 个标题样式段落，以及光标前后各 2 段（带真实段号）。示例：word_get_context {}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    }
+  ]
 }

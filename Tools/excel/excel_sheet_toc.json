@@ -1,11 +1,11 @@
 {
   "id": "excel_sheet_toc",
   "name": "excel_sheet_toc",
-  "description": "生成工作表目录页：A 列序号、B 列工作表名并添加内部超链接（点击跳转到各表 A1）、C 列跳转文字。默认目标表名「目录」，已存在时按 overwrite=true 覆盖重建；可控制是否收录隐藏/深度隐藏表与目录页位置。新建目录工作表属于结构变更，超链接/列宽/表头格式不在区域快照中，均如实记录撤销限制。示例：targetSheet=\"目录\", includeHidden=false, position=\"first\", overwrite=true。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "targetSheet", "type": "string", "required": false, "description": "目录工作表名，默认「目录」；不存在则创建。" },
     { "name": "includeHidden", "type": "boolean", "required": false, "description": "是否收录隐藏工作表，默认 false。" },
     { "name": "includeVeryHidden", "type": "boolean", "required": false, "description": "includeHidden=true 时是否也收录 veryHidden 工作表，默认 true。" },

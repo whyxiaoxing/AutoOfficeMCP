@@ -1,11 +1,22 @@
 {
   "id": "word_extract_images",
   "name": "word_extract_images",
-  "description": "只读文档并导出其中全部内嵌/浮动图片到指定目录：临时副本另存为 HTML，复制 Word 生成的图片文件，返回文件名/路径/字节数/集合类型/索引/锚定段号/尺寸/Alt。输出文件已存在时必须 confirm=true 才覆盖；原文档不修改、不另存。未保存的编辑不会进入导出结果。示例：word_extract_images {\"outputDirectory\":\"C:\\\\temp\\\\word-images\"}；指定前缀并允许覆盖：{\"outputDirectory\":\"C:\\\\temp\\\\img\",\"prefix\":\"report\",\"confirm\":true}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "outputDirectory",
       "type": "string",

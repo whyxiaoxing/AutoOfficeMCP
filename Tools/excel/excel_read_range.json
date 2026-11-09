@@ -1,11 +1,11 @@
 {
   "id": "excel_read_range",
   "name": "excel_read_range",
-  "description": "读取区域值并同次返回单元格三元组 cells[{formula,value,errorType}]。支持 startRow/cursor 行分页，返回 {truncated,totalEstimate,nextCursor}；默认每页 100 行 × 26 列，maxRows 可到 5000、maxColumns 可到 100。向后兼容：values/rows/columns/returnedRows/returnedColumns/truncated 保持旧语义，includeFormula/includeFormat 仍返回旧矩阵。range 省略时读取当前选区。示例：range=\"Data!A1:Z200\", maxRows=50, startRow=51；下一页传 cursor=nextCursor。",
   "appType": "excel",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": false, "description": "读取区域；省略读取 selection。" },
     { "name": "maxRows", "type": "integer", "required": false, "description": "每页返回行数上限，默认 100，最大 5000。" },
     { "name": "maxColumns", "type": "integer", "required": false, "description": "返回列数上限，默认 26，最大 100。" },

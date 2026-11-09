@@ -18,8 +18,9 @@ using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 namespace AutoOfficeMCP.Worker
 {
     /// <summary>
-    /// T11 worker 进程宿主：一个进程 = 一个 userId + 一个 app + 一个 STA 线程 + 一个常驻 Application。
-    /// 不启动 HTTP/SSE/MCP 协议；只从命名管道读取单作业请求并返回结果。
+    /// worker 进程宿主：一个进程 = 一个 userId + 一个 app + 一个 STA 线程 + 一个作业 + 一个 Application。
+    /// 不启动 HTTP/SSE/MCP 协议；从命名管道读取唯一作业请求，返回结果后进程退出。
+    /// Application 的创建/打开/保存/Close/Quit 全部由 ParallelStaJobRunner 在同一次作业内完成。
     /// </summary>
     public static class WorkerHost
     {
@@ -69,10 +70,13 @@ namespace AutoOfficeMCP.Worker
                 return registry.Find(toolName) != null;
             };
 
-            Excel.Application excel = null;
-            Word.Application word = null;
-            PowerPoint.Application powerPoint = null;
-            PowerPointApplicationLease powerPointLease = null;
+            // 一进程一 Application：worker 启动时不创建 Office 实例；
+            // 收到唯一作业后由 ParallelStaJobRunner 创建、使用、关闭并按归属 Quit。
+            // PID 快照/窗口解析/加载项隔离由主程序集实现，委托注入 Office 程序集。
+            ParallelStaJobRunner.ProcessIdsFinder = OfficeProcessUtil.FindProcessIdsByName;
+            ParallelStaJobRunner.HwndProcessResolver = OfficeProcessUtil.FromHwnd;
+            ParallelStaJobRunner.ApplicationCreated = OfficeAddinGuard.Disable;
+
             int officePid = 0;
             NamedPipeClientStream pipe = null;
             StreamReader reader = null;
@@ -80,55 +84,40 @@ namespace AutoOfficeMCP.Worker
             object writerSync = new object();
             Timer heartbeatTimer = null;
             Timer comWatchdogTimer = null;
+            ComWatchState watchState = null;
             string expectedOfficeProcess = string.Empty;
-            UndoStack undoStack = new UndoStack();
+            // runner 创建 Application 后回填 PID，COM 看门狗据此确认目标进程是否仍存活。
+            ParallelStaJobRunner.OfficeProcessStarted = delegate(int pid)
+            {
+                if (pid <= 0)
+                {
+                    return;
+                }
+                ComWatchState state = watchState;
+                if (state != null)
+                {
+                    Volatile.Write(ref state.OfficePid, pid);
+                }
+            };
+            // 作业收尾 Quit 会导致 Office 进程退出；先停掉看门狗，避免把正常收尾误判为中途被杀。
+            ParallelStaJobRunner.ApplicationClosing = delegate
+            {
+                Timer timer = comWatchdogTimer;
+                if (timer == null)
+                {
+                    return;
+                }
+                try
+                {
+                    timer.Change(Timeout.Infinite, Timeout.Infinite);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("[worker] 停止 COM 看门狗失败：" + ex.Message);
+                }
+            };
             try
             {
-                if (string.Equals(appType, "excel", StringComparison.Ordinal))
-                {
-                    excel = new Excel.Application();
-                    excel.Visible = AppConfig.Current.ExcelVisible;
-                    excel.DisplayAlerts = false;
-                    excel.ScreenUpdating = false;
-                    officePid = OfficeProcessUtil.FromHwnd(excel.Hwnd);
-                    OfficeAddinGuard.Disable(excel);
-                }
-                else if (string.Equals(appType, "ppt", StringComparison.Ordinal))
-                {
-                    // PowerPoint 是单实例应用：附着用户实例时不拥有它，退出时绝不 Quit；
-                    // 只有确认没有运行实例时才创建并在退出时 Quit。
-                    powerPointLease = PowerPointApplicationLease.Acquire(
-                        AppConfig.Current.PowerPointVisible);
-                    powerPoint = powerPointLease.Application;
-                    // PowerPoint 不暴露 Application.Hwnd；按进程名取得 COM 目标 PID 供轮询。
-                    officePid = OfficeProcessUtil.FindProcessIdByName("POWERPNT");
-                    if (powerPointLease.Owned)
-                    {
-                        OfficeAddinGuard.Disable(powerPoint);
-                    }
-                }
-                else
-                {
-                    word = new Word.Application();
-                    word.Visible = AppConfig.Current.WordVisible;
-                    word.DisplayAlerts = Word.WdAlertLevel.wdAlertsNone;
-                    word.ScreenUpdating = false;
-                    // Word 没有 Application.Hwnd；从专用模板创建一个临时文档拿到 Window.Hwnd，再立即关闭。
-                    Word.Document scratch = Office.WordTools.WordTemplateFactory.CreateDocument(word);
-                    Word.Window scratchWindow = scratch.ActiveWindow;
-                    officePid = scratchWindow == null
-                        ? 0
-                        : OfficeProcessUtil.FromHwnd(scratchWindow.Hwnd);
-                    Release(scratchWindow);
-                    scratchWindow = null;
-                    object saveScratch = Word.WdSaveOptions.wdDoNotSaveChanges;
-                    object missingScratch = Type.Missing;
-                    scratch.Close(ref saveScratch, ref missingScratch, ref missingScratch);
-                    Release(scratch);
-                    scratch = null;
-                    OfficeAddinGuard.Disable(word);
-                }
-
                 expectedOfficeProcess = string.Equals(appType, "excel", StringComparison.Ordinal)
                     ? "EXCEL"
                     : (string.Equals(appType, "word", StringComparison.Ordinal) ? "WINWORD" : "POWERPNT");
@@ -157,7 +146,7 @@ namespace AutoOfficeMCP.Worker
 
                 // COM 目标轮询：Office 被用户或意外关闭后，worker 必须自行结束，
                 // 否则网关会继续把作业投递给已经失联的 COM 服务器。
-                ComWatchState watchState = new ComWatchState();
+                watchState = new ComWatchState();
                 watchState.Pipe = pipe;
                 watchState.Writer = writer;
                 watchState.WriterSync = writerSync;
@@ -218,8 +207,10 @@ namespace AutoOfficeMCP.Worker
                         break;
                     }
 
-                    WorkerJobResponse response = ExecuteJob(request, excel, word, powerPoint, undoStack, userId, appType);
+                    WorkerJobResponse response = ExecuteJob(request, userId, appType);
                     WriteLine(writer, writerSync, WorkerProtocol.Serialize(response));
+                    // 一进程一作业：结果写回后立即退出，下一次作业由调度器拉起新进程/新 Application。
+                    break;
                 }
                 return 0;
             }
@@ -254,30 +245,13 @@ namespace AutoOfficeMCP.Worker
                 DisposeQuietly(reader);
                 DisposeQuietly(writer);
                 DisposeQuietly(pipe);
-                QuitExcel(excel);
-                QuitWord(word);
-                if (powerPointLease != null)
-                {
-                    try
-                    {
-                        powerPointLease.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.Error.WriteLine("[worker] 释放 PowerPoint 租约失败：" + ex.Message);
-                    }
-                    powerPointLease = null;
-                    powerPoint = null;
-                }
+                // Application 的 Close/Quit/RCW 释放由 ParallelStaJobRunner 在作业收尾完成；
+                // worker 进程退出即保证不复用同一 Application 处理下一份文档。
             }
         }
 
         private static WorkerJobResponse ExecuteJob(
             WorkerJobRequest request,
-            Excel.Application excel,
-            Word.Application word,
-            PowerPoint.Application powerPoint,
-            UndoStack undoStack,
             string userId,
             string appType)
         {
@@ -298,6 +272,11 @@ namespace AutoOfficeMCP.Worker
             item.ToolName = request.Tool ?? string.Empty;
             item.Args = request.Arguments == null ? new JObject() : (JObject)request.Arguments.DeepClone();
             item.SavePolicy = string.IsNullOrWhiteSpace(request.SavePolicy) ? "none" : request.SavePolicy;
+            item.ReadOnly = request.ReadOnly;
+            item.OpenMode = string.IsNullOrWhiteSpace(request.OpenMode)
+                ? ParallelToolCatalog.OpenModeOpen
+                : request.OpenMode;
+            item.Commands = request.Commands;
             item.TimeoutSec = request.TimeoutSec;
             item.AffinityKey = request.AffinityKey ?? string.Empty;
             item.Priority = request.Priority;
@@ -320,6 +299,36 @@ namespace AutoOfficeMCP.Worker
             }
             item.Args = normalizedArguments;
 
+            // batch 命令参数在 worker 内再规范化一次：worker 工作目录是临时目录，
+            // 相对路径必须解析到 workspace.root，不能按 worker 当前目录解释。
+            if (item.Commands != null)
+            {
+                for (int index = 0; index < item.Commands.Count; index++)
+                {
+                    OfficeBatchCommand command = item.Commands[index];
+                    if (command == null)
+                    {
+                        continue;
+                    }
+                    JObject normalizedCommandArguments;
+                    string commandArgumentError;
+                    if (!WorkspacePathResolver.TryNormalizeArguments(
+                            item.AppType,
+                            command.Arguments,
+                            out normalizedCommandArguments,
+                            out commandArgumentError))
+                    {
+                        response.Success = false;
+                        response.ErrorCode = "INVALID_PARAMS";
+                        response.Message = "commands[" + index.ToString() + "].arguments：" +
+                                           commandArgumentError;
+                        response.Recoverable = false;
+                        return response;
+                    }
+                    command.Arguments = normalizedCommandArguments;
+                }
+            }
+
             string resolvedFile;
             string fileError;
             if (!WorkspacePathResolver.TryResolveDocument(
@@ -338,32 +347,10 @@ namespace AutoOfficeMCP.Worker
 
             try
             {
-                using (OfficeSession.UseUndoStack(undoStack))
-                {
-                    ParallelJobOutcome outcome;
-                    if (string.Equals(appType, "excel", StringComparison.Ordinal))
-                    {
-                        using (OfficeSession.UseExcelApplication(excel))
-                        {
-                            outcome = ParallelStaJobRunner.RunWithApplication(item, excel);
-                        }
-                    }
-                    else if (string.Equals(appType, "ppt", StringComparison.Ordinal))
-                    {
-                        using (OfficeSession.UsePowerPointApplication(powerPoint))
-                        {
-                            outcome = ParallelStaJobRunner.RunWithApplication(item, powerPoint);
-                        }
-                    }
-                    else
-                    {
-                        using (OfficeSession.UseWordApplication(word))
-                        {
-                            outcome = ParallelStaJobRunner.RunWithApplication(item, word);
-                        }
-                    }
-                    FillResponse(response, outcome);
-                }
+                // 一进程一 Application：runner 创建唯一实例、打开目标文档、执行、保存、
+                // 关闭文档，并按 ApplicationOwned 决定是否 Quit。
+                ParallelJobOutcome outcome = ParallelStaJobRunner.Run(item);
+                FillResponse(response, outcome);
             }
             catch (Exception ex)
             {
@@ -378,17 +365,6 @@ namespace AutoOfficeMCP.Worker
                 response.Message = "worker 执行作业异常：" + ex.Message;
                 response.Diagnostic = OfficeErrorMapper.FormatExceptionChain(ex);
                 response.Recoverable = false;
-            }
-            finally
-            {
-                try
-                {
-                    undoStack.Clear();
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine("[worker] 清空撤销栈失败：" + ex.Message);
-                }
             }
             return response;
         }
@@ -415,6 +391,9 @@ namespace AutoOfficeMCP.Worker
             response.Diagnostic = result.Diagnostic ?? string.Empty;
             response.Saved = outcome.Saved;
             response.OpenedReadOnly = outcome.OpenedReadOnly;
+            response.ApplicationOwned = outcome.ApplicationOwned;
+            response.ApplicationStartupFailed = outcome.ApplicationStartupFailed;
+            response.OfficePid = outcome.OfficeProcessId;
             response.SaveSkippedReason = outcome.SaveSkippedReason ?? string.Empty;
             response.UndoNodesRemoved = outcome.UndoNodesRemoved;
             response.SaveVerified = outcome.SaveVerified;
@@ -504,11 +483,16 @@ namespace AutoOfficeMCP.Worker
         private static void WatchComTarget(object state)
         {
             ComWatchState watch = state as ComWatchState;
-            if (watch == null || watch.OfficePid <= 0)
+            if (watch == null)
             {
                 return;
             }
-            if (OfficeProcessUtil.IsAliveOfficeProcess(watch.OfficePid, watch.ExpectedProcessName))
+            int officePid = Volatile.Read(ref watch.OfficePid);
+            if (officePid <= 0)
+            {
+                return;
+            }
+            if (OfficeProcessUtil.IsAliveOfficeProcess(officePid, watch.ExpectedProcessName))
             {
                 return;
             }
@@ -518,7 +502,7 @@ namespace AutoOfficeMCP.Worker
             }
 
             string message = "COM 目标进程已退出（app=" + watch.AppType + "，pid=" +
-                             watch.OfficePid.ToString() + "），worker 将自行结束；下次请求会重建 worker。";
+                             officePid.ToString() + "），worker 将自行结束；下次请求会重建 worker。";
             Console.Error.WriteLine("[worker] " + message);
 
             WorkerControlMessage notice = new WorkerControlMessage();
@@ -526,7 +510,7 @@ namespace AutoOfficeMCP.Worker
             notice.Message = message;
             notice.UserId = watch.UserId;
             notice.App = watch.AppType;
-            notice.OfficePid = watch.OfficePid;
+            notice.OfficePid = officePid;
             notice.TimestampUtc = DateTime.UtcNow.ToString("o");
             try
             {

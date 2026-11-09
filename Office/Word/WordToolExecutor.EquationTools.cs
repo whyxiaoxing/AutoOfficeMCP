@@ -21,11 +21,17 @@ namespace Office.WordTools
             int? paragraphIndex = args.GetOptionalInt("paragraphIndex");
             string position = (args.GetOptionalString("position", "cursor") ?? "cursor")
                 .Trim().ToLowerInvariant();
-            if (position != "cursor" && position != "start" && position != "end")
+            if (position != "cursor" && position != "start" && position != "end" && position != "paragraph")
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "position 只支持 cursor/start/end，收到 " + position + "。");
+                    "position 只支持 cursor/start/end/paragraph，收到 " + position + "。");
+            }
+            if (position == "paragraph" && !paragraphIndex.HasValue)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。");
             }
 
             return RunWriteTool(
@@ -63,7 +69,7 @@ namespace Office.WordTools
                         {
                             paragraph = WordComUtil.GetParagraph(document, paragraphIndex.Value);
                             paragraphRange = paragraph.Range;
-                            insertPosition = position == "start"
+                            insertPosition = position == "start" || position == "paragraph"
                                 ? paragraphRange.Start
                                 : Math.Max(paragraphRange.Start, paragraphRange.End - 1);
                         }
@@ -203,6 +209,7 @@ namespace Office.WordTools
                         int afterCount = CountEquations(document);
                         JObject data = new JObject();
                         data["equation"] = equation;
+                        data["position"] = position;
                         data["omathsCountBefore"] = beforeCount;
                         data["omathsCountAfter"] = afterCount;
                         data["usedFallback"] = usedFallback;

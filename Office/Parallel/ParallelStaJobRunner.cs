@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Newtonsoft.Json.Linq;
 using Office.Contracts;
 using Office.Undo;
@@ -28,6 +29,15 @@ namespace Office.Parallel
         public string SaveVerificationNote { get; set; }
 
         public bool SaveChangedOnDisk { get; set; }
+
+        /// <summary>本次作业是否新建并拥有 Office Application；false 表示附着用户实例，绝不 Quit。</summary>
+        public bool ApplicationOwned { get; set; }
+
+        /// <summary>创建 Application 或首次轻量调用失败（供调度器为本次作业重试一个新 worker）。</summary>
+        public bool ApplicationStartupFailed { get; set; }
+
+        /// <summary>本次作业使用的 Office 进程 PID；0 表示未取得。</summary>
+        public int OfficeProcessId { get; set; }
 
         public string SaveBeforeHash { get; set; }
 
@@ -61,6 +71,24 @@ namespace Office.Parallel
     /// </summary>
     public static class ParallelStaJobRunner
     {
+        /// <summary>
+        /// 进程名 → 当前 PID 快照；由 WorkerHost（主程序集）注入 OfficeProcessUtil 实现。
+        /// Office 程序集不能反向引用主程序集，因此通过委托注入，不复制 PID 探测代码。
+        /// </summary>
+        public static Func<string, int[]> ProcessIdsFinder { get; set; }
+
+        /// <summary>窗口句柄 → PID；由 WorkerHost 注入 OfficeProcessUtil.FromHwnd。</summary>
+        public static Func<int, int> HwndProcessResolver { get; set; }
+
+        /// <summary>Application 创建后的附加处理（WorkerHost 注入 OfficeAddinGuard.Disable）。</summary>
+        public static Action<object> ApplicationCreated { get; set; }
+
+        /// <summary>取得 Application 的 PID 后通知 worker 看门狗（WorkerHost 注入）。</summary>
+        public static Action<int> OfficeProcessStarted { get; set; }
+
+        /// <summary>作业收尾（Close/Quit）开始前通知 worker 停止 COM 看门狗，避免正常退出被误判。</summary>
+        public static Action ApplicationClosing { get; set; }
+
         public static ParallelJobOutcome Run(OfficeWorkItem item)
         {
             ComHelper.EnsureSta("ParallelStaJobRunner.Run");
@@ -72,17 +100,18 @@ namespace Office.Parallel
             }
 
             string appType = ParallelToolCatalog.NormalizeApp(item.AppType);
+            bool batch = item.Commands != null && item.Commands.Count > 0;
             if (string.Equals(appType, ParallelToolCatalog.Excel, StringComparison.Ordinal))
             {
-                return RunExcel(item);
+                return batch ? RunExcelBatch(item) : RunExcel(item);
             }
             if (string.Equals(appType, ParallelToolCatalog.Word, StringComparison.Ordinal))
             {
-                return RunWord(item);
+                return batch ? RunWordBatch(item) : RunWord(item);
             }
             if (string.Equals(appType, ParallelToolCatalog.Ppt, StringComparison.Ordinal))
             {
-                return RunPowerPoint(item);
+                return batch ? RunPptBatch(item) : RunPowerPoint(item);
             }
             return FailureOutcome(
                 OfficeErrorCode.INVALID_PARAMS,
@@ -95,18 +124,45 @@ namespace Office.Parallel
 
         private static ParallelJobOutcome RunExcel(OfficeWorkItem item)
         {
+            return RunExcelJob(item);
+        }
+
+        /// <summary>
+        /// office_batch（Excel）：一个 worker 进程只打开一次工作簿，顺序执行全部命令，
+        /// 失败即停，按 savePolicy 保存后关闭；Application 仅在自建时 Quit。
+        /// </summary>
+        public static ParallelJobOutcome RunExcelBatch(OfficeWorkItem item)
+        {
+            ComHelper.EnsureSta("ParallelStaJobRunner.RunExcelBatch");
+            if (item == null)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 作业为空。");
+            }
+            if (item.Commands == null || item.Commands.Count == 0)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 需要非空 commands 数组。");
+            }
+            return RunExcelJob(item);
+        }
+
+        private static ParallelJobOutcome RunExcelJob(OfficeWorkItem item)
+        {
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
             Excel.Application application = null;
             try
             {
-                application = new Excel.Application();
-                application.Visible = Office.Config.AppConfig.Current.ExcelVisible;
-                application.DisplayAlerts = false;
-                application.ScreenUpdating = false;
-                return RunExcelOnApplication(item, application);
+                if (!TryCreateExcelApplication(outcome, out application))
+                {
+                    return outcome;
+                }
+                if (HasBatchCommands(item))
+                {
+                    return RunExcelBatchOnApplication(item, application, outcome);
+                }
+                return RunExcelOnApplication(item, application, outcome);
             }
             catch (Exception ex)
             {
-                ParallelJobOutcome outcome = new ParallelJobOutcome();
                 outcome.Result = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.Excel,
@@ -115,26 +171,174 @@ namespace Office.Parallel
             }
             finally
             {
-                CloseExcel(application, null);
+                NotifyApplicationClosing();
+                // 仅自建实例 Quit；附着用户实例只释放 COM 代理。
+                CloseExcel(application, null, outcome.ApplicationOwned);
             }
         }
 
         /// <summary>
-        /// T10：在常驻 STA worker 的 Application 上执行一个文件作业。
-        /// 只关闭本次打开的文档，不 Quit Application；由 worker 生命周期统一收口。
+        /// 创建本作业唯一的 Excel Application。失败时在方法内清理已创建的实例，
+        /// 避免异常路径丢失 RCW；返回 false 表示本次作业创建/首次调用失败（可重试新 worker）。
+        /// </summary>
+        private static bool TryCreateExcelApplication(
+            ParallelJobOutcome outcome,
+            out Excel.Application application)
+        {
+            application = null;
+            int[] beforePids = SnapshotProcessIds("EXCEL");
+            Excel.Application created = null;
+            try
+            {
+                created = new Excel.Application();
+                created.Visible = Office.Config.AppConfig.Current.ExcelVisible;
+                created.DisplayAlerts = false;
+                created.ScreenUpdating = false;
+                // 看门狗：new Application 后做一次轻量调用确认 COM 服务器可用。
+                int workbookCount = created.Workbooks.Count;
+                ApplyApplicationOwnership(outcome, beforePids, ResolveHwndProcess(created.Hwnd));
+                if (outcome.ApplicationOwned)
+                {
+                    NotifyApplicationCreated(created);
+                }
+                application = created;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                outcome.ApplicationStartupFailed = true;
+                outcome.Result = OfficeErrorMapper.ToOperationResult(
+                    ex,
+                    OfficeApp.Excel,
+                    "创建池内 Excel 实例失败；作业未执行。");
+                if (created != null)
+                {
+                    try
+                    {
+                        ApplyApplicationOwnership(
+                            outcome,
+                            beforePids,
+                            ResolveHwndProcess(created.Hwnd));
+                    }
+                    catch (Exception pidError)
+                    {
+                        Console.Error.WriteLine("[parallel] 读取 Excel 实例 PID 失败：" + pidError.Message);
+                        ApplyApplicationOwnership(outcome, beforePids, 0);
+                    }
+                    NotifyApplicationClosing();
+                    CloseExcel(created, null, outcome.ApplicationOwned);
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 在外部提供的 Excel Application 上执行一个作业（单工具或 batch）。
+        /// 只关闭本次打开的文档；Application 由调用方负责生命周期，因此 ApplicationOwned=false。
         /// </summary>
         public static ParallelJobOutcome RunWithApplication(OfficeWorkItem item, Excel.Application application)
         {
             ComHelper.EnsureSta("ParallelStaJobRunner.RunWithApplication(Excel)");
-            return RunExcelOnApplication(item, application);
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
+            outcome.ApplicationOwned = false;
+            if (HasBatchCommands(item))
+            {
+                return RunExcelBatchOnApplication(item, application, outcome);
+            }
+            return RunExcelOnApplication(item, application, outcome);
         }
 
-        private static ParallelJobOutcome RunExcelOnApplication(OfficeWorkItem item, Excel.Application application)
+        private static ParallelJobOutcome RunExcelOnApplication(
+            OfficeWorkItem item,
+            Excel.Application application,
+            ParallelJobOutcome outcome)
         {
-            ParallelJobOutcome outcome = new ParallelJobOutcome();
             Excel.Workbook workbook = null;
-            bool readOnlyRequested = ParallelToolCatalog.IsReadOnlyTool(ParallelToolCatalog.Excel, item.ToolName);
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Excel);
+            bool toolManaged = IsToolManaged(item);
             DateTime undoStartUtc = DateTime.UtcNow;
+
+            try
+            {
+                if (!toolManaged)
+                {
+                    workbook = application.Workbooks.Open(
+                        Filename: item.FilePath,
+                        UpdateLinks: 0,
+                        ReadOnly: readOnlyRequested,
+                        IgnoreReadOnlyRecommended: true,
+                        AddToMru: false,
+                        Notify: false);
+
+                    if (workbook == null)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.INTERNAL_ERROR,
+                            "Excel 没有返回已打开的工作簿对象，作业未执行：" + item.FilePath);
+                        return outcome;
+                    }
+
+                    outcome.OpenedReadOnly = readOnlyRequested || SafeWorkbookReadOnly(workbook);
+                    if (!readOnlyRequested && outcome.OpenedReadOnly)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.READ_ONLY,
+                            "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
+                        return outcome;
+                    }
+
+                    TryActivateWorkbook(workbook);
+                }
+
+                OperationResult toolResult;
+                using (OfficeSession.UseExcelApplication(application))
+                using (OfficeSession.UseExcelWorkbook(workbook))
+                using (OfficeSession.UseWorkerJob())
+                {
+                    toolResult = InvokeTool(item, OfficeApp.Excel);
+                }
+
+                if (toolManaged)
+                {
+                    // toolManaged：worker 不预打开、不代为保存，由工具自行管理文档。
+                    outcome.SaveSkippedReason = "tool_managed";
+                    outcome.Result = toolResult;
+                }
+                else
+                {
+                    outcome.Result = ApplyExcelSavePolicy(item, workbook, toolResult, outcome);
+                }
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                MarkUndoUnavailableForPoolWrite(item, outcome);
+                return outcome;
+            }
+            catch (Exception ex)
+            {
+                outcome.Result = OfficeErrorMapper.ToOperationResult(
+                    ex,
+                    OfficeApp.Excel,
+                    "池内一次性 Excel 实例未完成作业；不会自动重放。");
+                SaveOnFailureIfRequested(item, workbook, outcome);
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                return outcome;
+            }
+            finally
+            {
+                // 失败也保存；catch 已保存时本方法幂等跳过。随后只关闭本次文档。
+                SaveOnFailureIfRequested(item, workbook, outcome);
+                CloseExcel(null, workbook, false);
+            }
+        }
+
+        private static ParallelJobOutcome RunExcelBatchOnApplication(
+            OfficeWorkItem item,
+            Excel.Application application,
+            ParallelJobOutcome outcome)
+        {
+            Excel.Workbook workbook = null;
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Excel);
+            DateTime undoStartUtc = DateTime.UtcNow;
+            List<JObject> completed = new List<JObject>();
 
             try
             {
@@ -150,7 +354,7 @@ namespace Office.Parallel
                 {
                     outcome.Result = OperationResult.Failed(
                         OfficeErrorCode.INTERNAL_ERROR,
-                        "Excel 没有返回已打开的工作簿对象，作业未执行：" + item.FilePath);
+                        "Excel 没有返回已打开的工作簿对象，office_batch 未执行：" + item.FilePath);
                     return outcome;
                 }
 
@@ -159,19 +363,21 @@ namespace Office.Parallel
                 {
                     outcome.Result = OperationResult.Failed(
                         OfficeErrorCode.READ_ONLY,
-                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
+                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），office_batch 未执行：" + item.FilePath);
                     return outcome;
                 }
 
                 TryActivateWorkbook(workbook);
 
-                OperationResult toolResult;
+                OperationResult batchResult;
                 using (OfficeSession.UseExcelApplication(application))
+                using (OfficeSession.UseExcelWorkbook(workbook))
+                using (OfficeSession.UseWorkerJob())
                 {
-                    toolResult = InvokeTool(item, OfficeApp.Excel);
+                    batchResult = ExecuteBatchCommands(item, OfficeApp.Excel, completed, null);
                 }
 
-                outcome.Result = ApplyExcelSavePolicy(item, workbook, toolResult, outcome);
+                outcome.Result = ApplyExcelSavePolicy(item, workbook, batchResult, outcome);
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 MarkUndoUnavailableForPoolWrite(item, outcome);
                 return outcome;
@@ -181,14 +387,15 @@ namespace Office.Parallel
                 outcome.Result = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.Excel,
-                    "池内一次性 Excel 实例未完成作业；不会自动重放。");
+                    "池内一次性 Excel 实例未完成 office_batch；不会自动重放。");
+                SaveOnFailureIfRequested(item, workbook, outcome);
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 return outcome;
             }
             finally
             {
-                // 只关闭本次文档；Application 由 RunExcel 或常驻 worker 负责 Quit。
-                CloseExcel(null, workbook);
+                SaveOnFailureIfRequested(item, workbook, outcome);
+                CloseExcel(null, workbook, false);
             }
         }
 
@@ -212,13 +419,6 @@ namespace Office.Parallel
                 return toolResult;
             }
 
-            if (!toolResult.Success)
-            {
-                outcome.Saved = false;
-                outcome.SaveSkippedReason = "tool_failed";
-                return toolResult;
-            }
-
             if (outcome.OpenedReadOnly)
             {
                 outcome.Saved = false;
@@ -226,6 +426,16 @@ namespace Office.Parallel
                 return toolResult;
             }
 
+            return SaveExcelAndVerify(item, workbook, toolResult, outcome);
+        }
+
+        /// <summary>保存并做文件完整性校验；工具失败时也会落盘（失败也保存）。</summary>
+        private static OperationResult SaveExcelAndVerify(
+            OfficeWorkItem item,
+            Excel.Workbook workbook,
+            OperationResult toolResult,
+            ParallelJobOutcome outcome)
+        {
             try
             {
                 FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
@@ -239,7 +449,7 @@ namespace Office.Parallel
                     outcome.SaveSkippedReason = "save_verification_failed";
                     OperationResult verificationFailure = OperationResult.Failed(
                         OfficeErrorCode.INTERNAL_ERROR,
-                        "工具已在内存中执行成功，但保存后文件校验失败：" + verificationNote,
+                        "保存后文件校验失败：" + verificationNote,
                         "不会自动重放；请人工确认文件磁盘状态。");
                     AttachToolDataToSaveFailure(verificationFailure, toolResult);
                     return verificationFailure;
@@ -253,7 +463,7 @@ namespace Office.Parallel
                 OperationResult failure = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.Excel,
-                    "工具已在内存中执行成功，但保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
+                    "保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
                 AttachToolDataToSaveFailure(failure, toolResult);
                 return failure;
             }
@@ -284,7 +494,10 @@ namespace Office.Parallel
             }
         }
 
-        private static void CloseExcel(Excel.Application application, Excel.Workbook workbook)
+        private static void CloseExcel(
+            Excel.Application application,
+            Excel.Workbook workbook,
+            bool quitApplication)
         {
             if (workbook != null)
             {
@@ -309,13 +522,20 @@ namespace Office.Parallel
                 {
                     Console.Error.WriteLine("[parallel] 关闭池内 Excel DisplayAlerts 失败：" + ex.Message);
                 }
-                try
+                if (quitApplication)
                 {
-                    application.Quit();
+                    try
+                    {
+                        application.Quit();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine("[parallel] 退出池内 Excel 实例失败：" + ex.Message);
+                    }
                 }
-                catch (Exception ex)
+                else
                 {
-                    Console.Error.WriteLine("[parallel] 退出池内 Excel 实例失败：" + ex.Message);
+                    Console.Error.WriteLine("[parallel] 附着用户 Excel 实例：只关闭本次工作簿，不执行 Quit。");
                 }
                 ComHelper.ReleaseOne(application);
             }
@@ -327,18 +547,45 @@ namespace Office.Parallel
 
         private static ParallelJobOutcome RunWord(OfficeWorkItem item)
         {
+            return RunWordJob(item);
+        }
+
+        /// <summary>
+        /// office_batch（Word）：一个 worker 进程只打开一次文档，顺序执行全部命令，
+        /// 失败即停，按 savePolicy 保存后关闭；Application 仅在自建时 Quit。
+        /// </summary>
+        public static ParallelJobOutcome RunWordBatch(OfficeWorkItem item)
+        {
+            ComHelper.EnsureSta("ParallelStaJobRunner.RunWordBatch");
+            if (item == null)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 作业为空。");
+            }
+            if (item.Commands == null || item.Commands.Count == 0)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 需要非空 commands 数组。");
+            }
+            return RunWordJob(item);
+        }
+
+        private static ParallelJobOutcome RunWordJob(OfficeWorkItem item)
+        {
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
             Word.Application application = null;
             try
             {
-                application = new Word.Application();
-                application.Visible = Office.Config.AppConfig.Current.WordVisible;
-                application.DisplayAlerts = Word.WdAlertLevel.wdAlertsNone;
-                application.ScreenUpdating = false;
-                return RunWordOnApplication(item, application);
+                if (!TryCreateWordApplication(outcome, out application))
+                {
+                    return outcome;
+                }
+                if (HasBatchCommands(item))
+                {
+                    return RunWordBatchOnApplication(item, application, outcome);
+                }
+                return RunWordOnApplication(item, application, outcome);
             }
             catch (Exception ex)
             {
-                ParallelJobOutcome outcome = new ParallelJobOutcome();
                 outcome.Result = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.Word,
@@ -347,56 +594,185 @@ namespace Office.Parallel
             }
             finally
             {
-                CloseWord(application, null);
+                NotifyApplicationClosing();
+                // 仅自建实例 Quit；附着用户实例只释放 COM 代理。
+                CloseWord(application, null, outcome.ApplicationOwned);
             }
         }
 
         /// <summary>
-        /// T10：在常驻 STA worker 的 Word Application 上执行一个文件作业。
-        /// 只关闭本次打开的文档，不 Quit Application；由 worker 生命周期统一收口。
+        /// 创建本作业唯一的 Word Application。失败时在方法内清理已创建的实例，
+        /// 避免异常路径丢失 RCW；返回 false 表示本次作业创建/首次调用失败（可重试新 worker）。
+        /// </summary>
+        private static bool TryCreateWordApplication(
+            ParallelJobOutcome outcome,
+            out Word.Application application)
+        {
+            application = null;
+            int[] beforePids = SnapshotProcessIds("WINWORD");
+            Word.Application created = null;
+            try
+            {
+                created = new Word.Application();
+                created.Visible = Office.Config.AppConfig.Current.WordVisible;
+                created.DisplayAlerts = Word.WdAlertLevel.wdAlertsNone;
+                created.ScreenUpdating = false;
+                // 看门狗：new Application 后做一次轻量调用确认 COM 服务器可用。
+                int documentCount = created.Documents.Count;
+                int applicationPid = 0;
+                try
+                {
+                    applicationPid = ResolveWordProcessId(created);
+                }
+                catch (Exception pidError)
+                {
+                    // PID 探测（scratch 文档）失败不阻止作业；按无新增 PID 的保守规则处理归属。
+                    Console.Error.WriteLine("[parallel] Word PID 探测失败，按无新增 PID 处理：" + pidError.Message);
+                }
+                ApplyApplicationOwnership(outcome, beforePids, applicationPid);
+                if (outcome.ApplicationOwned)
+                {
+                    NotifyApplicationCreated(created);
+                }
+                application = created;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                outcome.ApplicationStartupFailed = true;
+                outcome.Result = OfficeErrorMapper.ToOperationResult(
+                    ex,
+                    OfficeApp.Word,
+                    "创建池内 Word 实例失败；作业未执行。");
+                if (created != null)
+                {
+                    try
+                    {
+                        ApplyApplicationOwnership(
+                            outcome,
+                            beforePids,
+                            ResolveWordProcessId(created));
+                    }
+                    catch (Exception pidError)
+                    {
+                        Console.Error.WriteLine("[parallel] 读取 Word 实例 PID 失败：" + pidError.Message);
+                        ApplyApplicationOwnership(outcome, beforePids, 0);
+                    }
+                    NotifyApplicationClosing();
+                    CloseWord(created, null, outcome.ApplicationOwned);
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Word 不暴露 Application.Hwnd：用专用模板创建 scratch 文档，取 ActiveWindow.Hwnd，
+        /// 随后立即 Close scratch 文档并释放窗口/文档 COM 对象，scratch 不留给作业收尾。
+        /// </summary>
+        private static int ResolveWordProcessId(Word.Application application)
+        {
+            Word.Document scratch = null;
+            Word.Window scratchWindow = null;
+            int windowHandle = 0;
+            try
+            {
+                scratch = Office.WordTools.WordTemplateFactory.CreateDocument(application);
+                scratchWindow = scratch.ActiveWindow;
+                windowHandle = scratchWindow == null ? 0 : scratchWindow.Hwnd;
+            }
+            finally
+            {
+                // 先立即关闭 scratch 文档并释放窗口/文档 RCW，再解析 PID；scratch 绝不留给作业收尾。
+                ComHelper.ReleaseOne(scratchWindow);
+                scratchWindow = null;
+                if (scratch != null)
+                {
+                    object saveScratch = Word.WdSaveOptions.wdDoNotSaveChanges;
+                    object missingScratch = Type.Missing;
+                    try
+                    {
+                        scratch.Close(ref saveScratch, ref missingScratch, ref missingScratch);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine("[parallel] 关闭 PID 探测 scratch 文档失败：" + ex.Message);
+                    }
+                    ComHelper.ReleaseOne(scratch);
+                    scratch = null;
+                }
+            }
+            return ResolveHwndProcess(windowHandle);
+        }
+
+        /// <summary>
+        /// 在外部提供的 Word Application 上执行一个作业（单工具或 batch）。
+        /// 只关闭本次打开的文档；Application 由调用方负责生命周期，因此 ApplicationOwned=false。
         /// </summary>
         public static ParallelJobOutcome RunWithApplication(OfficeWorkItem item, Word.Application application)
         {
             ComHelper.EnsureSta("ParallelStaJobRunner.RunWithApplication(Word)");
-            return RunWordOnApplication(item, application);
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
+            outcome.ApplicationOwned = false;
+            if (HasBatchCommands(item))
+            {
+                return RunWordBatchOnApplication(item, application, outcome);
+            }
+            return RunWordOnApplication(item, application, outcome);
         }
 
-        private static ParallelJobOutcome RunWordOnApplication(OfficeWorkItem item, Word.Application application)
+        private static ParallelJobOutcome RunWordOnApplication(
+            OfficeWorkItem item,
+            Word.Application application,
+            ParallelJobOutcome outcome)
         {
-            ParallelJobOutcome outcome = new ParallelJobOutcome();
             Word.Document document = null;
-            bool readOnlyRequested = ParallelToolCatalog.IsReadOnlyTool(ParallelToolCatalog.Word, item.ToolName);
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Word);
+            bool toolManaged = IsToolManaged(item);
             DateTime undoStartUtc = DateTime.UtcNow;
 
             try
             {
-                document = OpenWordDocument(application, item.FilePath, readOnlyRequested);
-                if (document == null)
+                if (!toolManaged)
                 {
-                    outcome.Result = OperationResult.Failed(
-                        OfficeErrorCode.INTERNAL_ERROR,
-                        "Word 没有返回已打开的文档对象，作业未执行：" + item.FilePath);
-                    return outcome;
-                }
+                    document = OpenWordDocument(application, item.FilePath, readOnlyRequested);
+                    if (document == null)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.INTERNAL_ERROR,
+                            "Word 没有返回已打开的文档对象，作业未执行：" + item.FilePath);
+                        return outcome;
+                    }
 
-                outcome.OpenedReadOnly = readOnlyRequested || SafeWordReadOnly(document);
-                if (!readOnlyRequested && outcome.OpenedReadOnly)
-                {
-                    outcome.Result = OperationResult.Failed(
-                        OfficeErrorCode.READ_ONLY,
-                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
-                    return outcome;
-                }
+                    outcome.OpenedReadOnly = readOnlyRequested || SafeWordReadOnly(document);
+                    if (!readOnlyRequested && outcome.OpenedReadOnly)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.READ_ONLY,
+                            "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
+                        return outcome;
+                    }
 
-                TryActivateDocument(document);
+                    TryActivateDocument(document);
+                }
 
                 OperationResult toolResult;
                 using (OfficeSession.UseWordApplication(application))
+                using (OfficeSession.UseWordDocument(document))
+                using (OfficeSession.UseWorkerJob())
                 {
                     toolResult = InvokeTool(item, OfficeApp.Word);
                 }
 
-                outcome.Result = ApplyWordSavePolicy(item, document, toolResult, outcome);
+                if (toolManaged)
+                {
+                    // toolManaged：worker 不预打开、不代为保存，由工具自行管理文档。
+                    outcome.SaveSkippedReason = "tool_managed";
+                    outcome.Result = toolResult;
+                }
+                else
+                {
+                    outcome.Result = ApplyWordSavePolicy(item, document, toolResult, outcome);
+                }
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 MarkUndoUnavailableForPoolWrite(item, outcome);
                 return outcome;
@@ -407,13 +783,78 @@ namespace Office.Parallel
                     ex,
                     OfficeApp.Word,
                     "池内一次性 Word 实例未完成作业；不会自动重放。");
+                SaveOnFailureIfRequested(item, document, outcome);
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 return outcome;
             }
             finally
             {
-                // 只关闭本次文档；Application 由 RunWord 或常驻 worker 负责 Quit。
-                CloseWord(null, document);
+                // 失败也保存；catch 已保存时本方法幂等跳过。随后只关闭本次文档。
+                SaveOnFailureIfRequested(item, document, outcome);
+                CloseWord(null, document, false);
+            }
+        }
+
+        private static ParallelJobOutcome RunWordBatchOnApplication(
+            OfficeWorkItem item,
+            Word.Application application,
+            ParallelJobOutcome outcome)
+        {
+            Word.Document document = null;
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Word);
+            DateTime undoStartUtc = DateTime.UtcNow;
+            List<JObject> completed = new List<JObject>();
+
+            try
+            {
+                document = OpenWordDocument(application, item.FilePath, readOnlyRequested);
+                if (document == null)
+                {
+                    outcome.Result = OperationResult.Failed(
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "Word 没有返回已打开的文档对象，office_batch 未执行：" + item.FilePath);
+                    return outcome;
+                }
+
+                outcome.OpenedReadOnly = readOnlyRequested || SafeWordReadOnly(document);
+                if (!readOnlyRequested && outcome.OpenedReadOnly)
+                {
+                    outcome.Result = OperationResult.Failed(
+                        OfficeErrorCode.READ_ONLY,
+                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），office_batch 未执行：" + item.FilePath);
+                    return outcome;
+                }
+
+                TryActivateDocument(document);
+
+                OperationResult batchResult;
+                BatchCursorState cursorState = new BatchCursorState();
+                using (OfficeSession.UseWordApplication(application))
+                using (OfficeSession.UseWordDocument(document))
+                using (OfficeSession.UseWorkerJob())
+                {
+                    batchResult = ExecuteBatchCommands(item, OfficeApp.Word, completed, cursorState);
+                }
+
+                outcome.Result = ApplyWordSavePolicy(item, document, batchResult, outcome);
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                MarkUndoUnavailableForPoolWrite(item, outcome);
+                return outcome;
+            }
+            catch (Exception ex)
+            {
+                outcome.Result = OfficeErrorMapper.ToOperationResult(
+                    ex,
+                    OfficeApp.Word,
+                    "池内一次性 Word 实例未完成 office_batch；不会自动重放。");
+                SaveOnFailureIfRequested(item, document, outcome);
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                return outcome;
+            }
+            finally
+            {
+                SaveOnFailureIfRequested(item, document, outcome);
+                CloseWord(null, document, false);
             }
         }
 
@@ -461,13 +902,6 @@ namespace Office.Parallel
                 return toolResult;
             }
 
-            if (!toolResult.Success)
-            {
-                outcome.Saved = false;
-                outcome.SaveSkippedReason = "tool_failed";
-                return toolResult;
-            }
-
             if (outcome.OpenedReadOnly)
             {
                 outcome.Saved = false;
@@ -475,6 +909,16 @@ namespace Office.Parallel
                 return toolResult;
             }
 
+            return SaveWordAndVerify(item, document, toolResult, outcome);
+        }
+
+        /// <summary>保存并做文件完整性校验；工具失败时也会落盘（失败也保存）。</summary>
+        private static OperationResult SaveWordAndVerify(
+            OfficeWorkItem item,
+            Word.Document document,
+            OperationResult toolResult,
+            ParallelJobOutcome outcome)
+        {
             try
             {
                 FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
@@ -488,7 +932,7 @@ namespace Office.Parallel
                     outcome.SaveSkippedReason = "save_verification_failed";
                     OperationResult verificationFailure = OperationResult.Failed(
                         OfficeErrorCode.INTERNAL_ERROR,
-                        "工具已在内存中执行成功，但保存后文件校验失败：" + verificationNote,
+                        "保存后文件校验失败：" + verificationNote,
                         "不会自动重放；请人工确认文件磁盘状态。");
                     AttachToolDataToSaveFailure(verificationFailure, toolResult);
                     return verificationFailure;
@@ -502,7 +946,7 @@ namespace Office.Parallel
                 OperationResult failure = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.Word,
-                    "工具已在内存中执行成功，但保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
+                    "保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
                 AttachToolDataToSaveFailure(failure, toolResult);
                 return failure;
             }
@@ -533,7 +977,10 @@ namespace Office.Parallel
             }
         }
 
-        private static void CloseWord(Word.Application application, Word.Document document)
+        private static void CloseWord(
+            Word.Application application,
+            Word.Document document,
+            bool quitApplication)
         {
             object missing = Type.Missing;
             if (document != null)
@@ -560,14 +1007,21 @@ namespace Office.Parallel
                 {
                     Console.Error.WriteLine("[parallel] 关闭池内 Word DisplayAlerts 失败：" + ex.Message);
                 }
-                try
+                if (quitApplication)
                 {
-                    object quitSaveChanges = Word.WdSaveOptions.wdDoNotSaveChanges;
-                    application.Quit(ref quitSaveChanges, ref missing, ref missing);
+                    try
+                    {
+                        object quitSaveChanges = Word.WdSaveOptions.wdDoNotSaveChanges;
+                        application.Quit(ref quitSaveChanges, ref missing, ref missing);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine("[parallel] 退出池内 Word 实例失败：" + ex.Message);
+                    }
                 }
-                catch (Exception ex)
+                else
                 {
-                    Console.Error.WriteLine("[parallel] 退出池内 Word 实例失败：" + ex.Message);
+                    Console.Error.WriteLine("[parallel] 附着用户 Word 实例：只关闭本次文档，不执行 Quit。");
                 }
                 ComHelper.ReleaseOne(application);
             }
@@ -579,16 +1033,68 @@ namespace Office.Parallel
 
         private static ParallelJobOutcome RunPowerPoint(OfficeWorkItem item)
         {
+            return RunPowerPointJob(item);
+        }
+
+        /// <summary>
+        /// office_batch（PowerPoint）：一个 worker 进程只打开一次演示文稿，顺序执行全部命令，
+        /// 失败即停，按 savePolicy 保存后关闭；租约仅在自建实例时 Quit。
+        /// </summary>
+        public static ParallelJobOutcome RunPptBatch(OfficeWorkItem item)
+        {
+            ComHelper.EnsureSta("ParallelStaJobRunner.RunPptBatch");
+            if (item == null)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 作业为空。");
+            }
+            if (item.Commands == null || item.Commands.Count == 0)
+            {
+                return FailureOutcome(OfficeErrorCode.INVALID_PARAMS, "office_batch 需要非空 commands 数组。");
+            }
+            return RunPowerPointJob(item);
+        }
+
+        private static ParallelJobOutcome RunPowerPointJob(OfficeWorkItem item)
+        {
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
             PowerPointApplicationLease lease = null;
             try
             {
-                lease = PowerPointApplicationLease.Acquire(
-                    Office.Config.AppConfig.Current.PowerPointVisible);
-                return RunPowerPointOnApplication(item, lease.Application);
+                try
+                {
+                    int[] beforePids = SnapshotProcessIds("POWERPNT");
+                    lease = PowerPointApplicationLease.Acquire(
+                        Office.Config.AppConfig.Current.PowerPointVisible);
+                    outcome.ApplicationOwned = lease.Owned;
+                    // 看门狗：首次轻量调用确认 COM 服务器可用。
+                    int presentationCount = lease.Application.Presentations.Count;
+                    int[] afterPids = SnapshotProcessIds("POWERPNT");
+                    if (outcome.ApplicationOwned)
+                    {
+                        outcome.OfficeProcessId = FindNewProcessId(beforePids, afterPids);
+                        NotifyApplicationCreated(lease.Application);
+                    }
+                    else if (afterPids.Length > 0)
+                    {
+                        // 附着用户 PowerPoint 实例（单实例应用）：记录 PID 供看门狗确认存活。
+                        outcome.OfficeProcessId = afterPids[0];
+                    }
+                    NotifyOfficeProcessStarted(outcome.OfficeProcessId);
+                }
+                catch (Exception)
+                {
+                    outcome.ApplicationStartupFailed = true;
+                    throw;
+                }
+
+                if (HasBatchCommands(item))
+                {
+                    return RunPptBatchOnApplication(item, lease.Application, outcome);
+                }
+                return RunPowerPointOnApplication(item, lease.Application, outcome);
             }
             catch (Exception ex)
             {
-                ParallelJobOutcome outcome = new ParallelJobOutcome();
                 outcome.Result = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.PowerPoint,
@@ -597,6 +1103,8 @@ namespace Office.Parallel
             }
             finally
             {
+                NotifyApplicationClosing();
+                // 租约只在自建实例时 Quit；附着用户实例仅释放 COM 代理。
                 if (lease != null)
                 {
                     lease.Dispose();
@@ -605,52 +1113,72 @@ namespace Office.Parallel
         }
 
         /// <summary>
-        /// T11：在常驻 STA worker 的 PowerPoint Application 上执行一个文件作业。
-        /// 只关闭本次打开的演示文稿，不 Quit Application；由 worker 生命周期统一收口。
+        /// 在外部提供的 PowerPoint Application 上执行一个作业（单工具或 batch）。
+        /// 只关闭本次打开的演示文稿；Application 由调用方负责生命周期，因此 ApplicationOwned=false。
         /// </summary>
         public static ParallelJobOutcome RunWithApplication(OfficeWorkItem item, PowerPoint.Application application)
         {
             ComHelper.EnsureSta("ParallelStaJobRunner.RunWithApplication(PowerPoint)");
-            return RunPowerPointOnApplication(item, application);
+            ParallelJobOutcome outcome = new ParallelJobOutcome();
+            outcome.ApplicationOwned = false;
+            if (HasBatchCommands(item))
+            {
+                return RunPptBatchOnApplication(item, application, outcome);
+            }
+            return RunPowerPointOnApplication(item, application, outcome);
         }
 
         private static ParallelJobOutcome RunPowerPointOnApplication(
             OfficeWorkItem item,
-            PowerPoint.Application application)
+            PowerPoint.Application application,
+            ParallelJobOutcome outcome)
         {
-            ParallelJobOutcome outcome = new ParallelJobOutcome();
             PowerPoint.Presentation presentation = null;
-            bool readOnlyRequested = ParallelToolCatalog.IsReadOnlyTool(ParallelToolCatalog.Ppt, item.ToolName);
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Ppt);
+            bool toolManaged = IsToolManaged(item);
             DateTime undoStartUtc = DateTime.UtcNow;
             try
             {
-                dynamic presentations = application.Presentations;
-                object opened = presentations.Open(item.FilePath, readOnlyRequested ? -1 : 0, 0, 0);
-                presentation = opened as PowerPoint.Presentation;
-                if (presentation == null)
+                if (!toolManaged)
                 {
-                    outcome.Result = OperationResult.Failed(
-                        OfficeErrorCode.INTERNAL_ERROR,
-                        "PowerPoint 没有返回已打开的演示文稿对象，作业未执行：" + item.FilePath);
-                    return outcome;
-                }
+                    dynamic presentations = application.Presentations;
+                    object opened = presentations.Open(item.FilePath, readOnlyRequested ? -1 : 0, 0, 0);
+                    presentation = opened as PowerPoint.Presentation;
+                    if (presentation == null)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.INTERNAL_ERROR,
+                            "PowerPoint 没有返回已打开的演示文稿对象，作业未执行：" + item.FilePath);
+                        return outcome;
+                    }
 
-                outcome.OpenedReadOnly = readOnlyRequested || SafePresentationReadOnly(presentation);
-                if (!readOnlyRequested && outcome.OpenedReadOnly)
-                {
-                    outcome.Result = OperationResult.Failed(
-                        OfficeErrorCode.READ_ONLY,
-                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
-                    return outcome;
+                    outcome.OpenedReadOnly = readOnlyRequested || SafePresentationReadOnly(presentation);
+                    if (!readOnlyRequested && outcome.OpenedReadOnly)
+                    {
+                        outcome.Result = OperationResult.Failed(
+                            OfficeErrorCode.READ_ONLY,
+                            "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），写工具未执行：" + item.FilePath);
+                        return outcome;
+                    }
                 }
 
                 OperationResult toolResult;
                 using (OfficeSession.UsePowerPointApplication(application))
+                using (OfficeSession.UsePowerPointPresentation(presentation))
+                using (OfficeSession.UseWorkerJob())
                 {
                     toolResult = InvokeTool(item, OfficeApp.PowerPoint);
                 }
 
-                outcome.Result = ApplyPowerPointSavePolicy(item, presentation, toolResult, outcome);
+                if (toolManaged)
+                {
+                    outcome.SaveSkippedReason = "tool_managed";
+                    outcome.Result = toolResult;
+                }
+                else
+                {
+                    outcome.Result = ApplyPowerPointSavePolicy(item, presentation, toolResult, outcome);
+                }
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 MarkUndoUnavailableForPoolWrite(item, outcome);
                 return outcome;
@@ -661,12 +1189,77 @@ namespace Office.Parallel
                     ex,
                     OfficeApp.PowerPoint,
                     "池内 PowerPoint 实例未完成作业；不会自动重放。");
+                SaveOnFailureIfRequested(item, presentation, outcome);
                 PrunePoolUndoNodes(item, undoStartUtc, outcome);
                 return outcome;
             }
             finally
             {
-                ClosePowerPoint(null, presentation);
+                // 失败也保存；catch 已保存时本方法幂等跳过。随后只关闭本次演示文稿。
+                SaveOnFailureIfRequested(item, presentation, outcome);
+                ClosePowerPoint(presentation);
+            }
+        }
+
+        private static ParallelJobOutcome RunPptBatchOnApplication(
+            OfficeWorkItem item,
+            PowerPoint.Application application,
+            ParallelJobOutcome outcome)
+        {
+            PowerPoint.Presentation presentation = null;
+            bool readOnlyRequested = IsItemReadOnly(item, ParallelToolCatalog.Ppt);
+            DateTime undoStartUtc = DateTime.UtcNow;
+            List<JObject> completed = new List<JObject>();
+
+            try
+            {
+                dynamic presentations = application.Presentations;
+                object opened = presentations.Open(item.FilePath, readOnlyRequested ? -1 : 0, 0, 0);
+                presentation = opened as PowerPoint.Presentation;
+                if (presentation == null)
+                {
+                    outcome.Result = OperationResult.Failed(
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "PowerPoint 没有返回已打开的演示文稿对象，office_batch 未执行：" + item.FilePath);
+                    return outcome;
+                }
+
+                outcome.OpenedReadOnly = readOnlyRequested || SafePresentationReadOnly(presentation);
+                if (!readOnlyRequested && outcome.OpenedReadOnly)
+                {
+                    outcome.Result = OperationResult.Failed(
+                        OfficeErrorCode.READ_ONLY,
+                        "文件只能以只读方式打开（可能已被其他程序占用或文件带只读标记），office_batch 未执行：" + item.FilePath);
+                    return outcome;
+                }
+
+                OperationResult batchResult;
+                using (OfficeSession.UsePowerPointApplication(application))
+                using (OfficeSession.UsePowerPointPresentation(presentation))
+                using (OfficeSession.UseWorkerJob())
+                {
+                    batchResult = ExecuteBatchCommands(item, OfficeApp.PowerPoint, completed, null);
+                }
+
+                outcome.Result = ApplyPowerPointSavePolicy(item, presentation, batchResult, outcome);
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                MarkUndoUnavailableForPoolWrite(item, outcome);
+                return outcome;
+            }
+            catch (Exception ex)
+            {
+                outcome.Result = OfficeErrorMapper.ToOperationResult(
+                    ex,
+                    OfficeApp.PowerPoint,
+                    "池内 PowerPoint 实例未完成 office_batch；不会自动重放。");
+                SaveOnFailureIfRequested(item, presentation, outcome);
+                PrunePoolUndoNodes(item, undoStartUtc, outcome);
+                return outcome;
+            }
+            finally
+            {
+                SaveOnFailureIfRequested(item, presentation, outcome);
+                ClosePowerPoint(presentation);
             }
         }
 
@@ -689,12 +1282,6 @@ namespace Office.Parallel
                 outcome.SaveSkippedReason = "save_policy_none";
                 return toolResult;
             }
-            if (!toolResult.Success)
-            {
-                outcome.Saved = false;
-                outcome.SaveSkippedReason = "tool_failed";
-                return toolResult;
-            }
             if (outcome.OpenedReadOnly)
             {
                 outcome.Saved = false;
@@ -702,6 +1289,16 @@ namespace Office.Parallel
                 return toolResult;
             }
 
+            return SavePresentationAndVerify(item, presentation, toolResult, outcome);
+        }
+
+        /// <summary>保存并做文件完整性校验；工具失败时也会落盘（失败也保存）。</summary>
+        private static OperationResult SavePresentationAndVerify(
+            OfficeWorkItem item,
+            PowerPoint.Presentation presentation,
+            OperationResult toolResult,
+            ParallelJobOutcome outcome)
+        {
             try
             {
                 FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
@@ -715,7 +1312,7 @@ namespace Office.Parallel
                     outcome.SaveSkippedReason = "save_verification_failed";
                     OperationResult verificationFailure = OperationResult.Failed(
                         OfficeErrorCode.INTERNAL_ERROR,
-                        "工具已在内存中执行成功，但保存后文件校验失败：" + verificationNote,
+                        "保存后文件校验失败：" + verificationNote,
                         "不会自动重放；请人工确认文件磁盘状态。");
                     AttachToolDataToSaveFailure(verificationFailure, toolResult);
                     return verificationFailure;
@@ -729,7 +1326,7 @@ namespace Office.Parallel
                 OperationResult failure = OfficeErrorMapper.ToOperationResult(
                     ex,
                     OfficeApp.PowerPoint,
-                    "工具已在内存中执行成功，但保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
+                    "保存失败；关闭池内实例会丢弃未保存改动。不会自动重放。");
                 AttachToolDataToSaveFailure(failure, toolResult);
                 return failure;
             }
@@ -749,9 +1346,7 @@ namespace Office.Parallel
             }
         }
 
-        private static void ClosePowerPoint(
-            PowerPoint.Application application,
-            PowerPoint.Presentation presentation)
+        private static void ClosePowerPoint(PowerPoint.Presentation presentation)
         {
             if (presentation != null)
             {
@@ -765,26 +1360,631 @@ namespace Office.Parallel
                 }
                 ComHelper.ReleaseOne(presentation);
             }
-
-            if (application != null)
-            {
-                try
-                {
-                    application.Quit();
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine("[parallel] 退出池内 PowerPoint 实例失败：" + ex.Message);
-                }
-                ComHelper.ReleaseOne(application);
-            }
         }
 
         // ------------------------------------------------------------------
         // 公共部分
         // ------------------------------------------------------------------
 
+        /// <summary>office_batch 内 cursor 锚点失效的固定文案（与单工具文案不同）。</summary>
+        private const string BatchCursorUnavailableMessage =
+            "office_batch 内 position=cursor 需要同作业前置成功的 word_find_and_select；当前 cursorAnchorAvailable=false。";
+
+        private static bool HasBatchCommands(OfficeWorkItem item)
+        {
+            return item != null && item.Commands != null && item.Commands.Count > 0;
+        }
+
+        private static bool IsToolManaged(OfficeWorkItem item)
+        {
+            if (item == null || HasBatchCommands(item))
+            {
+                return false;
+            }
+            if (!string.IsNullOrWhiteSpace(item.OpenMode))
+            {
+                return string.Equals(
+                    item.OpenMode.Trim(),
+                    ParallelToolCatalog.OpenModeToolManaged,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            return string.Equals(
+                ParallelToolCatalog.ResolveOpenMode(item.ToolName),
+                ParallelToolCatalog.OpenModeToolManaged,
+                StringComparison.Ordinal);
+        }
+
+        private static bool IsItemReadOnly(OfficeWorkItem item, string appType)
+        {
+            if (item == null)
+            {
+                return false;
+            }
+            if (item.ReadOnly.HasValue)
+            {
+                return item.ReadOnly.Value;
+            }
+            if (HasBatchCommands(item))
+            {
+                foreach (OfficeBatchCommand command in item.Commands)
+                {
+                    if (command == null ||
+                        !ParallelToolCatalog.IsReadOnlyTool(appType, command.Tool))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            return ParallelToolCatalog.IsReadOnlyTool(appType, item.ToolName);
+        }
+
+        private static int[] SnapshotProcessIds(string processName)
+        {
+            Func<string, int[]> finder = ProcessIdsFinder;
+            if (finder == null)
+            {
+                return new int[0];
+            }
+            try
+            {
+                int[] ids = finder(processName);
+                return ids ?? new int[0];
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[parallel] 快照 Office 进程失败：" + processName + "；" + ex.Message);
+                return new int[0];
+            }
+        }
+
+        private static int ResolveHwndProcess(int hwnd)
+        {
+            Func<int, int> resolver = HwndProcessResolver;
+            if (resolver == null || hwnd == 0)
+            {
+                return 0;
+            }
+            try
+            {
+                return resolver(hwnd);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[parallel] 从窗口句柄解析 PID 失败：" + ex.Message);
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// 实例归属：Application 的 PID 不在创建前快照中 → 自建实例（owned=true）；
+        /// 已在快照中 → 附着用户实例（owned=false），只关文档不 Quit。
+        /// </summary>
+        private static void ApplyApplicationOwnership(
+            ParallelJobOutcome outcome,
+            int[] beforePids,
+            int applicationPid)
+        {
+            if (outcome == null)
+            {
+                return;
+            }
+            outcome.OfficeProcessId = applicationPid;
+            if (applicationPid > 0)
+            {
+                bool existed = false;
+                if (beforePids != null)
+                {
+                    foreach (int beforePid in beforePids)
+                    {
+                        if (beforePid == applicationPid)
+                        {
+                            existed = true;
+                            break;
+                        }
+                    }
+                }
+                outcome.ApplicationOwned = !existed;
+                NotifyOfficeProcessStarted(applicationPid);
+                return;
+            }
+
+            // 无法取得 PID 时：创建前没有任何同名进程，按自建实例处理，避免留下隐藏 Office 进程。
+            outcome.ApplicationOwned = beforePids == null || beforePids.Length == 0;
+        }
+
+        private static int FindNewProcessId(int[] beforePids, int[] afterPids)
+        {
+            if (afterPids == null)
+            {
+                return 0;
+            }
+            foreach (int afterPid in afterPids)
+            {
+                bool existed = false;
+                if (beforePids != null)
+                {
+                    foreach (int beforePid in beforePids)
+                    {
+                        if (beforePid == afterPid)
+                        {
+                            existed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!existed)
+                {
+                    return afterPid;
+                }
+            }
+            return 0;
+        }
+
+        private static void NotifyApplicationClosing()
+        {
+            Action callback = ApplicationClosing;
+            if (callback == null)
+            {
+                return;
+            }
+            try
+            {
+                callback();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[parallel] Application 收尾通知回调失败：" + ex.Message);
+            }
+        }
+
+        private static void NotifyOfficeProcessStarted(int pid)
+        {
+            Action<int> callback = OfficeProcessStarted;
+            if (callback == null || pid <= 0)
+            {
+                return;
+            }
+            try
+            {
+                callback(pid);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[parallel] Office PID 通知回调失败：" + ex.Message);
+            }
+        }
+
+        private static void NotifyApplicationCreated(object application)
+        {
+            Action<object> callback = ApplicationCreated;
+            if (callback == null)
+            {
+                return;
+            }
+            try
+            {
+                callback(application);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[parallel] Application 创建后回调失败：" + ex.Message);
+            }
+        }
+
+        /// <summary>Word 批次的 cursor 锚点状态；Excel/PPT 批次不使用。</summary>
+        private sealed class BatchCursorState
+        {
+            public bool AnchorAvailable;
+        }
+
+        private static bool RequiresCursorAnchor(OfficeBatchCommand command)
+        {
+            if (command == null || command.Arguments == null)
+            {
+                return false;
+            }
+            JToken position = command.Arguments["position"];
+            if (position == null || position.Type != JTokenType.String)
+            {
+                return false;
+            }
+            string value = position.Value<string>();
+            return string.Equals(value, "cursor", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// office_batch 的顺序执行体：一次 Open、顺序执行全部命令、失败即停。
+        /// Word 批次额外维护 cursorAnchorAvailable；不输出部分应用计数（T12 统一处理文案）。
+        /// </summary>
+        private static OperationResult ExecuteBatchCommands(
+            OfficeWorkItem item,
+            OfficeApp application,
+            List<JObject> completed,
+            BatchCursorState cursorState)
+        {
+            if (item == null || item.Commands == null || item.Commands.Count == 0)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "office_batch 需要非空 commands 数组。");
+            }
+            if (completed == null)
+            {
+                completed = new List<JObject>();
+            }
+
+            for (int index = 0; index < item.Commands.Count; index++)
+            {
+                OfficeBatchCommand command = item.Commands[index];
+                if (command == null)
+                {
+                    OperationResult nullCommandFailure = OperationResult.Failed(
+                        OfficeErrorCode.INVALID_PARAMS,
+                        "office_batch 第 " + (index + 1).ToString() + " 项为空。");
+                    return BuildBatchFailureResult(item, completed, index, string.Empty, nullCommandFailure);
+                }
+
+                string toolName = command.Tool == null ? string.Empty : command.Tool.Trim();
+                if (toolName.Length == 0)
+                {
+                    OperationResult emptyToolFailure = OperationResult.Failed(
+                        OfficeErrorCode.INVALID_PARAMS,
+                        "office_batch 第 " + (index + 1).ToString() + " 项缺少 tool。");
+                    return BuildBatchFailureResult(item, completed, index, string.Empty, emptyToolFailure);
+                }
+
+                // cursor 只在同一批次前置成功的 word_find_and_select 之后有效。
+                if (cursorState != null && RequiresCursorAnchor(command) && !cursorState.AnchorAvailable)
+                {
+                    OperationResult cursorFailure = OperationResult.Failed(
+                        OfficeErrorCode.INVALID_PARAMS,
+                        BatchCursorUnavailableMessage);
+                    return BuildBatchFailureResult(item, completed, index, toolName, cursorFailure);
+                }
+
+                JObject arguments = command.Arguments == null
+                    ? new JObject()
+                    : (JObject)command.Arguments.DeepClone();
+                OperationResult stepResult = InvokeTool(toolName, arguments, application);
+                if (stepResult == null || !stepResult.Success)
+                {
+                    if (stepResult == null)
+                    {
+                        stepResult = OperationResult.Failed(
+                            OfficeErrorCode.INTERNAL_ERROR,
+                            "office_batch 第 " + (index + 1).ToString() + " 项「" + toolName + "」未返回结果。");
+                    }
+                    return BuildBatchFailureResult(item, completed, index, toolName, stepResult);
+                }
+
+                completed.Add(BuildBatchStepRecord(index, toolName, stepResult));
+
+                if (cursorState != null)
+                {
+                    if (string.Equals(toolName, "word_find_and_select", StringComparison.Ordinal))
+                    {
+                        cursorState.AnchorAvailable = true;
+                    }
+                    else if (!ParallelToolCatalog.IsReadOnlyTool(ParallelToolCatalog.Word, toolName))
+                    {
+                        // 任何写命令成功后锚点都可能失效，必须重新 find_and_select。
+                        cursorState.AnchorAvailable = false;
+                    }
+                }
+            }
+
+            return BuildBatchSuccessResult(item, completed);
+        }
+
+        private static JObject BuildBatchStepRecord(int index, string toolName, OperationResult result)
+        {
+            JObject record = new JObject();
+            record["index"] = index;
+            record["tool"] = toolName ?? string.Empty;
+            record["success"] = result != null && result.Success;
+            record["errorCode"] = result == null ? "INTERNAL_ERROR" : (result.ErrorCode ?? string.Empty);
+            record["message"] = result == null ? string.Empty : (result.UserMessage ?? string.Empty);
+            if (result != null && result.Data != null && result.Data.HasValues)
+            {
+                record["data"] = result.Data.DeepClone();
+            }
+            return record;
+        }
+
+        private static OperationResult BuildBatchSuccessResult(OfficeWorkItem item, List<JObject> completed)
+        {
+            JArray results = new JArray();
+            foreach (JObject record in completed)
+            {
+                results.Add(record);
+            }
+            JObject data = new JObject();
+            data["requestedCount"] = item.Commands == null ? completed.Count : item.Commands.Count;
+            data["completed"] = results;
+            data["results"] = results.DeepClone();
+            return OperationResult.Succeed(
+                "office_batch 已完成 " + completed.Count.ToString() + " 项命令。",
+                data);
+        }
+
+        private static OperationResult BuildBatchFailureResult(
+            OfficeWorkItem item,
+            List<JObject> completed,
+            int failedIndex,
+            string failedTool,
+            OperationResult failedResult)
+        {
+            string errorCode = failedResult == null || string.IsNullOrWhiteSpace(failedResult.ErrorCode)
+                ? "INTERNAL_ERROR"
+                : failedResult.ErrorCode;
+            string failedMessage = failedResult == null ? string.Empty : (failedResult.UserMessage ?? string.Empty);
+
+            JArray completedArray = new JArray();
+            foreach (JObject record in completed)
+            {
+                completedArray.Add(record);
+            }
+            JObject failedRecord = BuildBatchStepRecord(failedIndex, failedTool, failedResult);
+
+            // data 只保留失败定位与详情；不输出 partialApply 或任何部分应用计数。
+            JObject data = new JObject();
+            data["requestedCount"] = item.Commands == null ? failedIndex + 1 : item.Commands.Count;
+            data["completed"] = completedArray;
+            data["failedIndex"] = failedIndex;
+            data["failedTool"] = failedTool ?? string.Empty;
+            data["failed"] = failedRecord;
+            data["failedErrorCode"] = errorCode;
+            data["failedMessage"] = failedMessage;
+            if (failedResult != null && failedResult.Data != null && failedResult.Data.HasValues)
+            {
+                data["failedData"] = failedResult.Data.DeepClone();
+            }
+
+            string failureDetail = failedMessage.Trim();
+            if (failureDetail.Length > 0 && !failureDetail.EndsWith("。", StringComparison.Ordinal))
+            {
+                failureDetail = failureDetail + "。";
+            }
+            const string rollbackSuffix =
+                "已完成的命令不会自动回滚；失败项可能已对文档产生部分修改，请先回读确认后再决定重试或撤销。";
+            string rollbackNote = "批量命令按顺序执行，第 " +
+                                  (failedIndex + 1).ToString() +
+                                  " 项「" + (failedTool ?? string.Empty) + "」失败（" + errorCode + "）：" +
+                                  failureDetail + rollbackSuffix;
+            string childFailures = BuildBatchChildFailuresSummary(
+                failedResult == null ? null : failedResult.Data);
+            if (childFailures.Length > 0)
+            {
+                rollbackNote = rollbackNote + " " + childFailures;
+            }
+
+            string message;
+            if (string.Equals(failedMessage, BatchCursorUnavailableMessage, StringComparison.Ordinal))
+            {
+                // cursor 规则使用任务规定的固定文案，不再包一层批次前缀。
+                message = BatchCursorUnavailableMessage;
+            }
+            else
+            {
+                message = "office_batch 第 " +
+                          (failedIndex + 1).ToString() +
+                          " 项「" + (failedTool ?? string.Empty) + "」失败（" + errorCode + "）：" +
+                          failureDetail + rollbackSuffix;
+                if (childFailures.Length > 0)
+                {
+                    message = message + " " + childFailures;
+                }
+            }
+            OperationResult failure = OperationResult.Failed(
+                errorCode,
+                message,
+                failedResult == null || failedResult.Recoverable,
+                rollbackNote);
+            failure.Data = data;
+            if (failedResult != null)
+            {
+                failure.Diagnostic = failedResult.Diagnostic ?? string.Empty;
+            }
+            return failure;
+        }
+
+        /// <summary>
+        /// 子失败项最多摘要前 3 条；超出部分按数量指向 data.failedData.failures，避免错误消息无限膨胀。
+        /// </summary>
+        private static string BuildBatchChildFailuresSummary(JObject failedData)
+        {
+            if (failedData == null)
+            {
+                return string.Empty;
+            }
+            JArray failures = failedData["failures"] as JArray;
+            if (failures == null || failures.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            int limit = Math.Min(3, failures.Count);
+            StringBuilder summary = new StringBuilder();
+            summary.Append("子失败项：");
+            for (int index = 0; index < limit; index++)
+            {
+                if (index > 0)
+                {
+                    summary.Append("；");
+                }
+                summary.Append(DescribeBatchChildFailure(failures[index]));
+            }
+            if (failures.Count > limit)
+            {
+                summary.Append("；另有 ")
+                    .Append((failures.Count - limit).ToString())
+                    .Append(" 项，见 data.failedData.failures");
+            }
+            summary.Append("。");
+            return summary.ToString();
+        }
+
+        private static string DescribeBatchChildFailure(JToken failure)
+        {
+            JObject item = failure as JObject;
+            if (item == null)
+            {
+                return failure == null ? string.Empty : failure.ToString();
+            }
+
+            string location = string.Empty;
+            string[] locationKeys = { "blockIndex", "paragraphIndex", "sectionIndex", "slideIndex", "rowIndex", "index" };
+            foreach (string key in locationKeys)
+            {
+                JToken value = item[key];
+                if (value != null && value.Type != JTokenType.Null)
+                {
+                    location = key + "=" + value.ToString();
+                    break;
+                }
+            }
+
+            string detail = string.Empty;
+            string[] detailKeys = { "reason", "message", "error" };
+            foreach (string key in detailKeys)
+            {
+                JToken value = item[key];
+                if (value != null && value.Type == JTokenType.String &&
+                    !string.IsNullOrWhiteSpace(value.Value<string>()))
+                {
+                    detail = value.Value<string>().Trim();
+                    break;
+                }
+            }
+            if (detail.Length == 0)
+            {
+                return location.Length == 0 ? item.ToString() : location;
+            }
+            return location.Length == 0 ? detail : location + "：" + detail;
+        }
+
+        /// <summary>
+        /// 失败也保存：仅在 savePolicy=save、非只读、文档仍可用且尚未保存时执行。
+        /// catch 与 finally 各调用一次，靠 outcome.Saved 保证幂等。
+        /// </summary>
+        private static void SaveOnFailureIfRequested(
+            OfficeWorkItem item,
+            Excel.Workbook workbook,
+            ParallelJobOutcome outcome)
+        {
+            if (!ShouldSaveOnFailure(item, outcome, ParallelToolCatalog.Excel) || workbook == null)
+            {
+                return;
+            }
+            try
+            {
+                FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
+                    item.FilePath,
+                    Office.Config.AppConfig.Current.WorkerSaveVerifyMaxHashMb);
+                workbook.Save();
+                outcome.Saved = true;
+                outcome.SaveSkippedReason = string.Empty;
+                ApplySaveVerification(item.FilePath, before, outcome, out _);
+            }
+            catch (Exception ex)
+            {
+                outcome.Saved = false;
+                outcome.SaveSkippedReason = "save_failed";
+                Console.Error.WriteLine("[parallel] 失败后保存 Excel 工作簿失败：" + ex.Message);
+            }
+        }
+
+        private static void SaveOnFailureIfRequested(
+            OfficeWorkItem item,
+            Word.Document document,
+            ParallelJobOutcome outcome)
+        {
+            if (!ShouldSaveOnFailure(item, outcome, ParallelToolCatalog.Word) || document == null)
+            {
+                return;
+            }
+            try
+            {
+                FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
+                    item.FilePath,
+                    Office.Config.AppConfig.Current.WorkerSaveVerifyMaxHashMb);
+                document.Save();
+                outcome.Saved = true;
+                outcome.SaveSkippedReason = string.Empty;
+                ApplySaveVerification(item.FilePath, before, outcome, out _);
+            }
+            catch (Exception ex)
+            {
+                outcome.Saved = false;
+                outcome.SaveSkippedReason = "save_failed";
+                Console.Error.WriteLine("[parallel] 失败后保存 Word 文档失败：" + ex.Message);
+            }
+        }
+
+        private static void SaveOnFailureIfRequested(
+            OfficeWorkItem item,
+            PowerPoint.Presentation presentation,
+            ParallelJobOutcome outcome)
+        {
+            if (!ShouldSaveOnFailure(item, outcome, ParallelToolCatalog.Ppt) || presentation == null)
+            {
+                return;
+            }
+            try
+            {
+                FileIntegritySnapshot before = FileIntegrityVerifier.Capture(
+                    item.FilePath,
+                    Office.Config.AppConfig.Current.WorkerSaveVerifyMaxHashMb);
+                presentation.Save();
+                outcome.Saved = true;
+                outcome.SaveSkippedReason = string.Empty;
+                ApplySaveVerification(item.FilePath, before, outcome, out _);
+            }
+            catch (Exception ex)
+            {
+                outcome.Saved = false;
+                outcome.SaveSkippedReason = "save_failed";
+                Console.Error.WriteLine("[parallel] 失败后保存 PowerPoint 演示文稿失败：" + ex.Message);
+            }
+        }
+
+        private static bool ShouldSaveOnFailure(
+            OfficeWorkItem item,
+            ParallelJobOutcome outcome,
+            string appType)
+        {
+            if (item == null || outcome == null)
+            {
+                return false;
+            }
+            if (!string.Equals(item.SavePolicy, ParallelToolCatalog.SavePolicySave, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            if (outcome.Saved)
+            {
+                return false;
+            }
+            if (outcome.OpenedReadOnly || IsItemReadOnly(item, appType))
+            {
+                outcome.Saved = false;
+                outcome.SaveSkippedReason = "opened_read_only";
+                return false;
+            }
+            return true;
+        }
+
         private static OperationResult InvokeTool(OfficeWorkItem item, OfficeApp application)
+        {
+            JObject arguments = item.Args == null ? new JObject() : (JObject)item.Args.DeepClone();
+            return InvokeTool(item.ToolName, arguments, application);
+        }
+
+        private static OperationResult InvokeTool(
+            string toolName,
+            JObject arguments,
+            OfficeApp application)
         {
             Func<string, JObject, ToolResult> invoker = ParallelDispatcher.ToolInvoker;
             if (invoker == null)
@@ -794,11 +1994,10 @@ namespace Office.Parallel
                     "并行调度器未装配工具执行委托（Program 尚未注入 ParallelDispatcher.ToolInvoker），作业未执行。");
             }
 
-            JObject arguments = item.Args == null ? new JObject() : (JObject)item.Args.DeepClone();
             ToolResult toolResult;
             try
             {
-                toolResult = invoker(item.ToolName, arguments);
+                toolResult = invoker(toolName, arguments == null ? new JObject() : arguments);
             }
             catch (Exception ex)
             {

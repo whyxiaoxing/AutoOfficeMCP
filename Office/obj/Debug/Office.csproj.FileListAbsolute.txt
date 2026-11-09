@@ -7,3 +7,5 @@ D:\Code\c#\AutoOfficeMCP\Office\obj\Debug\Office.dll
 D:\Code\c#\AutoOfficeMCP\Office\obj\Debug\Office.pdb
 D:\Code\c#\AutoOfficeMCP\.build-check2\Office.dll
 D:\Code\c#\AutoOfficeMCP\.build-check2\Office.pdb
+C:\Users\why\AppData\Local\Temp\AutoOfficeMCP_buildcheck\Office.dll
+C:\Users\why\AppData\Local\Temp\AutoOfficeMCP_buildcheck\Office.pdb

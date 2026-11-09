@@ -1,11 +1,11 @@
 {
   "id": "excel_delete_row_col",
   "name": "excel_delete_row_col",
-  "description": "【高危】删除行或列。必须通过 SecurityGate（复用 security.allowDeleteSheet 配置），默认拒绝。type=row/column；position 为行号或列字母/列号；count 为数量。删除会改变结构，不登记自动撤销。示例：{\"type\":\"row\",\"position\":\"5\",\"count\":3}。",
   "appType": "excel",
   "category": "sheet",
-  "riskLevel": "high",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "type", "type": "string", "required": true, "description": "row 或 column。" },
     { "name": "position", "type": "string", "required": true, "description": "起始行号，或列字母/列号。" },
     { "name": "count", "type": "integer", "required": false, "description": "删除数量，默认 1。" },

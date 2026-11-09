@@ -42,6 +42,7 @@ namespace Office.Parallel
         private readonly IFileLockProvider _fileLocks;
         private readonly WorkerProcessPool _workerPool;
         private readonly ConcurrentDictionary<long, ParallelJobContext> _inFlight;
+        private readonly ConcurrentDictionary<long, ActiveJobRecord> _activeJobs;
         private readonly ConcurrentQueue<JObject> _recentErrors;
         private readonly object _queueSync;
         private readonly int _idempotencyTtlSec;
@@ -90,9 +91,9 @@ namespace Office.Parallel
             AppConfig config = AppConfig.Current;
             _excelMaxConcurrency = Math.Max(1, config.ExcelMaxConcurrency);
             _wordMaxConcurrency = Math.Max(1, config.WordMaxConcurrency);
-            // PowerPoint 是单实例应用；槽位数由 parallel.ppt.maxConcurrency 控制。
-            // 真正的隔离并发仍受 worker 进程/Windows 会话限制，见 README。
-            _pptMaxConcurrency = Math.Max(1, config.PowerPointMaxConcurrency);
+            // PowerPoint 是单实例应用：多个 worker 会附着同一个 COM 服务器，必须由调度层
+            // 用槽位/队列串行化。这里固定 1，不回到主 STA，也不创建第二个 Application。
+            _pptMaxConcurrency = 1;
             _itemTimeoutSec = Math.Max(1, config.ParallelItemTimeoutSec);
             _maxQueue = Math.Max(1, config.ParallelMaxQueue);
             _concurrencyMode = config.WorkerConcurrencyMode;
@@ -115,6 +116,7 @@ namespace Office.Parallel
             }
             _workerPool = new WorkerProcessPool();
             _inFlight = new ConcurrentDictionary<long, ParallelJobContext>();
+            _activeJobs = new ConcurrentDictionary<long, ActiveJobRecord>();
             _recentErrors = new ConcurrentQueue<JObject>();
             _queueSync = new object();
             _idempotencyTtlSec = config.ParallelIdempotencyTtlSec;
@@ -174,36 +176,95 @@ namespace Office.Parallel
                     "appType 必须是 excel、word 或 ppt，收到「" + (item.AppType ?? string.Empty) + "」。");
             }
 
+            bool batchItem = item.Commands != null && item.Commands.Count > 0;
             string toolName = string.IsNullOrWhiteSpace(item.ToolName) ? string.Empty : item.ToolName.Trim();
+            if (toolName.Length == 0 && batchItem)
+            {
+                // office_batch 作业以单文件 + 命令列表投递；ToolName 仅用于状态展示。
+                toolName = "office_batch";
+            }
             if (toolName.Length == 0)
             {
                 return Reject(item, OfficeErrorCode.INVALID_PARAMS, "tool 必须是非空工具名。");
             }
 
-            if (!ParallelToolCatalog.IsToolForApp(appType, toolName))
+            if (batchItem)
             {
-                return Reject(item, OfficeErrorCode.INVALID_PARAMS,
-                    "工具「" + toolName + "」不属于 appType=" + appType +
-                    "（工具名前缀必须为 " + appType + "_），已拒绝投递。");
+                for (int index = 0; index < item.Commands.Count; index++)
+                {
+                    OfficeBatchCommand command = item.Commands[index];
+                    if (command == null || string.IsNullOrWhiteSpace(command.Tool))
+                    {
+                        return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                            "commands[" + index.ToString(CultureInfo.InvariantCulture) + "].tool 必须是非空工具名。");
+                    }
+                    string commandTool = command.Tool.Trim();
+                    if (!ParallelToolCatalog.IsToolForApp(appType, commandTool))
+                    {
+                        return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                            "commands[" + index.ToString(CultureInfo.InvariantCulture) + "].tool「" +
+                            commandTool + "」不属于 appType=" + appType + "。");
+                    }
+                    if (ParallelToolCatalog.ToolManagedTools.Contains(commandTool))
+                    {
+                        return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                            "office_batch 不允许包含 toolManaged 工具「" + commandTool +
+                            "」；创建/对比请使用单工具调用。");
+                    }
+                }
             }
-
-            if (ToolExists != null)
+            else
             {
-                bool exists;
-                try
-                {
-                    exists = ToolExists(toolName);
-                }
-                catch (Exception ex)
-                {
-                    Log("工具注册校验失败：" + toolName + "；" + ex.Message);
-                    exists = false;
-                }
-                if (!exists)
+                if (!ParallelToolCatalog.IsToolForApp(appType, toolName))
                 {
                     return Reject(item, OfficeErrorCode.INVALID_PARAMS,
-                        "工具「" + toolName + "」未注册或已在 config.json 中禁用，已拒绝投递。");
+                        "工具「" + toolName + "」不属于 appType=" + appType +
+                        "（工具名前缀必须为 " + appType + "_），已拒绝投递。");
                 }
+
+                if (ToolExists != null)
+                {
+                    bool exists;
+                    try
+                    {
+                        exists = ToolExists(toolName);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("工具注册校验失败：" + toolName + "；" + ex.Message);
+                        exists = false;
+                    }
+                    if (!exists)
+                    {
+                        return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                            "工具「" + toolName + "」未注册或已在 config.json 中禁用，已拒绝投递。");
+                    }
+                }
+            }
+
+            string requestedOpenMode = string.IsNullOrWhiteSpace(item.OpenMode)
+                ? ParallelToolCatalog.OpenModeOpen
+                : item.OpenMode.Trim();
+            string openMode;
+            if (string.Equals(requestedOpenMode, ParallelToolCatalog.OpenModeOpen, StringComparison.OrdinalIgnoreCase))
+            {
+                openMode = ParallelToolCatalog.OpenModeOpen;
+            }
+            else if (string.Equals(requestedOpenMode, ParallelToolCatalog.OpenModeToolManaged, StringComparison.OrdinalIgnoreCase))
+            {
+                openMode = ParallelToolCatalog.OpenModeToolManaged;
+            }
+            else
+            {
+                return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                    "openMode 只允许 open 或 toolManaged，收到「" + requestedOpenMode + "」。");
+            }
+            bool toolManaged = string.Equals(openMode, ParallelToolCatalog.OpenModeToolManaged, StringComparison.Ordinal);
+            if (toolManaged && (batchItem || !ParallelToolCatalog.ToolManagedTools.Contains(toolName)))
+            {
+                return Reject(item, OfficeErrorCode.INVALID_PARAMS,
+                    "openMode=toolManaged 仅允许 " + string.Join("、", ParallelToolCatalog.ToolManagedTools) +
+                    " 的单工具调用，收到工具「" + toolName + "」。");
             }
 
             string savePolicy = ParallelToolCatalog.NormalizeSavePolicy(item.SavePolicy);
@@ -211,6 +272,12 @@ namespace Office.Parallel
             {
                 return Reject(item, OfficeErrorCode.INVALID_PARAMS,
                     "savePolicy 只允许 none 或 save，收到「" + (item.SavePolicy ?? string.Empty) + "」。");
+            }
+            if (toolManaged)
+            {
+                // toolManaged 工具自行保存（excel_create_workbook/word_compare_documents），
+                // worker 不代为保存，savePolicy 固定按 none 记录。
+                savePolicy = ParallelToolCatalog.SavePolicyNone;
             }
 
             JObject normalizedArguments;
@@ -236,7 +303,9 @@ namespace Office.Parallel
                 return Reject(item, OfficeErrorCode.INVALID_PARAMS,
                     "file 必须是纯文件名、工作目录内相对子路径或本机绝对路径，且扩展名与 appType 匹配：" + fileError);
             }
-            if (!File.Exists(fullPath))
+            // toolManaged 的创建类工具（excel_create_workbook）目标文件可以尚不存在；
+            // office_batch 与普通单工具必须指向已存在的文件。
+            if (!File.Exists(fullPath) && !toolManaged)
             {
                 return Reject(item, OfficeErrorCode.FILE_NOT_FOUND,
                     "文件不存在或路径不可访问：" + fullPath);
@@ -254,6 +323,7 @@ namespace Office.Parallel
             item.ToolName = toolName;
             item.FilePath = fullPath;
             item.SavePolicy = savePolicy;
+            item.OpenMode = openMode;
 
             string idempotencyKey = NormalizeIdempotencyKey(
                 ToolExecutionContext.UserId,
@@ -338,7 +408,7 @@ namespace Office.Parallel
 
             try
             {
-                // 异步调度：不占用 ThreadPool 线程等待 COM；COM 由常驻 STA worker 执行。
+                // 异步调度：不占用 ThreadPool 线程等待 COM；COM 由一进程一作业的 STA worker 执行。
                 Task ignored = ScheduleAsync(job);
             }
             catch (Exception ex)
@@ -449,9 +519,31 @@ namespace Office.Parallel
                     " file=" + job.FilePath +
                     " startedUtc=" + job.ExecutionStartedUtc.Value.ToString("o", CultureInfo.InvariantCulture));
 
-                // 常驻 STA worker：同用户同应用串行，不同用户/应用并行。
-                Task<ParallelJobOutcome> workerTask =
-                    _workerPool.EnqueueAsync(job.UserId, job.AppType, job.Item);
+                ActiveJobRecord activeJob = new ActiveJobRecord();
+                activeJob.JobId = job.Id;
+                activeJob.DocumentPath = job.FilePath;
+                activeJob.CurrentTool = job.Item.ToolName ?? string.Empty;
+                activeJob.StartedAtUtc = job.ExecutionStartedUtc.Value;
+                activeJob.Status = "running";
+                activeJob.SavePolicy = job.SavePolicy;
+                _activeJobs[job.Id] = activeJob;
+
+                long activeJobId = job.Id;
+                // 一进程一作业：每次投递新建 worker 进程；回调把真实 workerId/processId
+                // 写入活动作业表，供 office_list_documents 与 /health 使用。
+                Task<ParallelJobOutcome> workerTask = _workerPool.EnqueueAsync(
+                    job.UserId,
+                    job.AppType,
+                    job.Item,
+                    delegate(string workerId, int processId)
+                    {
+                        ActiveJobRecord record;
+                        if (_activeJobs.TryGetValue(activeJobId, out record) && record != null)
+                        {
+                            record.WorkerId = workerId ?? string.Empty;
+                            record.ProcessId = processId;
+                        }
+                    });
                 remaining = job.Remaining;
                 if (remaining <= TimeSpan.Zero)
                 {
@@ -460,6 +552,7 @@ namespace Office.Parallel
                 }
 
                 Task completed = await Task.WhenAny(workerTask, Task.Delay(remaining)).ConfigureAwait(false);
+                UpdateActiveJobStatus(job.Id, "closing");
                 if (completed == workerTask)
                 {
                     job.Outcome = await workerTask.ConfigureAwait(false);
@@ -468,13 +561,13 @@ namespace Office.Parallel
                     {
                         result = OperationResult.Failed(
                             OfficeErrorCode.INTERNAL_ERROR,
-                            "常驻 STA worker 没有返回结果（调度器内部缺陷）。");
+                            "worker 进程没有返回结果（调度器内部缺陷）。");
                     }
                     result = AttachMetadata(job, result, job.Outcome, true, "completed");
                 }
                 else
                 {
-                    result = BuildTimeout(job, "执行工具（常驻 STA worker）", false);
+                    result = BuildTimeout(job, "执行工具（worker 进程）", false);
                 }
             }
             catch (Exception ex)
@@ -578,6 +671,9 @@ namespace Office.Parallel
             ParallelJobContext removed;
             _inFlight.TryRemove(job.Id, out removed);
             Interlocked.Decrement(ref _pendingCount);
+            // 作业结束（文档 Close、进程退出）后转为 exited，保留 30 秒 tombstone。
+            MarkActiveJobExited(job.Id);
+            CleanupActiveJobTombstones();
 
             if (result == null)
             {
@@ -635,6 +731,84 @@ namespace Office.Parallel
             }
         }
 
+        /// <summary>
+        /// 活动 worker/文档列表（office_list_documents 的数据源）：
+        /// workerId、processId、documentPath、currentTool、startedAt、status、savePolicy。
+        /// 不执行任何 Office COM。status=exited 的条目保留 30 秒 tombstone。
+        /// </summary>
+        public JArray GetActiveJobs()
+        {
+            CleanupActiveJobTombstones();
+            JArray result = new JArray();
+            List<ActiveJobRecord> records = new List<ActiveJobRecord>(_activeJobs.Values);
+            records.Sort(delegate(ActiveJobRecord left, ActiveJobRecord right)
+            {
+                return left.JobId.CompareTo(right.JobId);
+            });
+            foreach (ActiveJobRecord record in records)
+            {
+                if (record == null)
+                {
+                    continue;
+                }
+                JObject item = new JObject();
+                item["jobId"] = record.JobId;
+                item["workerId"] = record.WorkerId ?? string.Empty;
+                item["processId"] = record.ProcessId;
+                item["documentPath"] = record.DocumentPath ?? string.Empty;
+                item["currentTool"] = record.CurrentTool ?? string.Empty;
+                item["startedAt"] = record.StartedAtUtc.ToString("o", CultureInfo.InvariantCulture);
+                item["status"] = record.Status ?? string.Empty;
+                item["savePolicy"] = record.SavePolicy ?? string.Empty;
+                if (record.ExitedAtUtc.HasValue)
+                {
+                    item["exitedAt"] = record.ExitedAtUtc.Value.ToString("o", CultureInfo.InvariantCulture);
+                }
+                result.Add(item);
+            }
+            return result;
+        }
+
+        private void UpdateActiveJobStatus(long jobId, string status)
+        {
+            ActiveJobRecord record;
+            if (!_activeJobs.TryGetValue(jobId, out record) || record == null)
+            {
+                return;
+            }
+            record.Status = status ?? string.Empty;
+            if (string.Equals(record.Status, "exited", StringComparison.Ordinal) &&
+                !record.ExitedAtUtc.HasValue)
+            {
+                record.ExitedAtUtc = DateTime.UtcNow;
+            }
+        }
+
+        private void MarkActiveJobExited(long jobId)
+        {
+            UpdateActiveJobStatus(jobId, "exited");
+        }
+
+        private void CleanupActiveJobTombstones()
+        {
+            DateTime cutoff = DateTime.UtcNow.AddSeconds(-30);
+            foreach (KeyValuePair<long, ActiveJobRecord> pair in _activeJobs)
+            {
+                ActiveJobRecord record = pair.Value;
+                if (record == null)
+                {
+                    ActiveJobRecord ignored;
+                    _activeJobs.TryRemove(pair.Key, out ignored);
+                    continue;
+                }
+                if (record.ExitedAtUtc.HasValue && record.ExitedAtUtc.Value < cutoff)
+                {
+                    ActiveJobRecord ignored;
+                    _activeJobs.TryRemove(pair.Key, out ignored);
+                }
+            }
+        }
+
         /// <summary>office_pool_status 的数据源：队列/在跑/文件锁/最近错误。</summary>
         public JObject GetStatus()
         {
@@ -686,6 +860,7 @@ namespace Office.Parallel
                 inFlight.Add(item);
             }
             status["inFlight"] = inFlight;
+            status["activeJobs"] = GetActiveJobs();
 
             JArray recentErrors = new JArray();
             foreach (JObject error in _recentErrors.ToArray())
@@ -794,7 +969,7 @@ namespace Office.Parallel
 
             if (!threadExited)
             {
-                message.Append("作业可能仍在常驻 STA worker 中运行；" +
+                message.Append("作业可能仍在 worker 进程中运行；" +
                                "文件锁与应用并发槽已释放，请避免立即修改同一文件。");
             }
             else
@@ -853,6 +1028,20 @@ namespace Office.Parallel
             metadata["submittedAtUtc"] = job.SubmittedAtUtc.ToString("o", CultureInfo.InvariantCulture);
             metadata["finishedAtUtc"] = finishedUtc.ToString("o", CultureInfo.InvariantCulture);
 
+            ActiveJobRecord activeRecord;
+            if (_activeJobs.TryGetValue(job.Id, out activeRecord) && activeRecord != null)
+            {
+                metadata["workerId"] = activeRecord.WorkerId ?? string.Empty;
+                metadata["processId"] = activeRecord.ProcessId;
+                metadata["documentPath"] = activeRecord.DocumentPath ?? job.FilePath;
+            }
+            else
+            {
+                metadata["workerId"] = string.Empty;
+                metadata["processId"] = 0;
+                metadata["documentPath"] = job.FilePath;
+            }
+
             if (job.ExecutionStartedUtc.HasValue)
             {
                 DateTime startedUtc = job.ExecutionStartedUtc.Value;
@@ -870,6 +1059,8 @@ namespace Office.Parallel
             metadata["threadExited"] = threadExited;
             metadata["fileLockReleased"] = true;
             metadata["appSlotReleased"] = true;
+            metadata["applicationOwned"] = outcome != null && outcome.ApplicationOwned;
+            metadata["officePid"] = outcome == null ? 0 : outcome.OfficeProcessId;
             if (job.FileVersionBefore != null)
             {
                 FileIntegritySnapshot after = FileIntegrityVerifier.Capture(
@@ -988,6 +1179,29 @@ namespace Office.Parallel
         private static void Log(string message)
         {
             Console.Error.WriteLine("[parallel] " + message);
+        }
+
+        /// <summary>活动作业表条目；供 office_list_documents / /health 读取，不含 COM 对象。</summary>
+        private sealed class ActiveJobRecord
+        {
+            public long JobId;
+            public string WorkerId;
+            public int ProcessId;
+            public string DocumentPath;
+            public string CurrentTool;
+            public DateTime StartedAtUtc;
+            public string Status;
+            public string SavePolicy;
+            public DateTime? ExitedAtUtc;
+
+            public ActiveJobRecord()
+            {
+                WorkerId = string.Empty;
+                DocumentPath = string.Empty;
+                CurrentTool = string.Empty;
+                Status = "running";
+                SavePolicy = string.Empty;
+            }
         }
 
         /// <summary>单个作业的内部上下文；只由调度器读写。</summary>

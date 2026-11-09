@@ -1,11 +1,11 @@
 {
   "id": "excel_data_validation_manage",
   "name": "excel_data_validation_manage",
-  "description": "数据验证（下拉列表/数值范围/日期/文本长度/自定义公式）读写。action=list 列出指定区域或 UsedRange 中现有规则；set 先清除目标区域旧规则再添加，list 类型可用 values=[\"是\",\"否\"] 生成内联下拉，或用 formula1=\"=字典!$A$1:$A$20\" 引用区域；clear 删除规则。数据验证不在区域快照中，写操作会如实记录 undoReason。示例：action=\"set\", range=\"Data!B2:B100\", type=\"list\", values=[\"待处理\",\"已完成\"]；action=\"set\", range=\"Data!C2:C100\", type=\"decimal\", operator=\"between\", formula1=\"0\", formula2=\"100\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "list / set / clear，默认 list。" },
     { "name": "range", "type": "string", "required": false, "description": "目标区域；list 省略时为 UsedRange。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "目标工作表；range 未含表名时使用。" },

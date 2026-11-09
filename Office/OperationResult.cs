@@ -221,26 +221,14 @@ namespace Office
 
         /// <summary>
         /// 部分应用：Success 必须为 false，错误码固定 PARTIAL_APPLY，禁止调用方自动重放。
-        /// succeededCount 是"确实已生效"的步骤数；rollbackNote 必须说明如何人工恢复。
+        /// rollbackNote 必须说明可能已生效的改动以及如何人工恢复；不再输出任何部分应用计数。
         /// </summary>
-        public static OperationResult PartialApplied(int succeededCount, string rollbackNote)
-        {
-            return PartialApplied(succeededCount, rollbackNote, null, null);
-        }
-
-        public static OperationResult PartialApplied(int succeededCount, string rollbackNote, Observation observation, JObject data)
+        public static OperationResult PartialApplied(string rollbackNote, Observation observation, JObject data)
         {
             string note = string.IsNullOrWhiteSpace(rollbackNote)
                 ? "已完成的改动不会自动回滚，请对照变更清单人工确认。"
                 : rollbackNote.Trim();
-            string message = "部分应用：已完成 " + succeededCount.ToString() + " 项，后续步骤未执行；不会自动重放。";
-            if (note.Length > 0)
-            {
-                message = message + " 回滚说明：" + note;
-            }
-
-            JObject payload = data == null ? new JObject() : (JObject)data.DeepClone();
-            payload["succeededCount"] = succeededCount;
+            string message = "部分应用：操作已中止；部分改动可能已生效，请先回读确认；不会自动重放。 回滚说明：" + note;
 
             OperationResult result = CreateFailure(
                 OfficeErrorMapper.ToCode(OfficeErrorCode.PARTIAL_APPLY),
@@ -248,7 +236,8 @@ namespace Office
                 false,
                 note);
             result.Observation = observation;
-            result.Data = payload;
+            // 调用方 Data 中的业务字段原样保留，不再注入 succeededCount/completedCount。
+            result.Data = data;
             return result;
         }
 

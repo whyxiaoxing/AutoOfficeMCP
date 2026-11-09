@@ -1,11 +1,22 @@
 {
   "id": "word_line_numbering",
   "name": "word_line_numbering",
-  "description": "行号设置读写。action=get 只读每节行号状态；action=set 设置指定节/全部节的启用状态、每隔几行编号、起始编号、距正文距离、重新开始方式。示例：word_line_numbering {\"action\":\"get\"}；启用并在每页重排：{\"action\":\"set\",\"active\":true,\"countBy\":1,\"restartMode\":\"page\"}；只设置第 2 节：{\"action\":\"set\",\"sectionIndex\":2,\"active\":false}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "action",
       "type": "string",

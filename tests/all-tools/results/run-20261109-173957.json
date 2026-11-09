@@ -1,0 +1,275 @@
+{
+  "runId": "20261109-173957",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:40:17",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 4,
+    "PASS": 3,
+    "GATED": 0,
+    "FAIL": 1,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "E-01",
+      "tool": "excel_analyze_data",
+      "app": "excel",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 5.0,
+      "errorCode": "",
+      "message": "已生成数据摘要，源区域 'Data'!A1:C9。 输出到 'Data'!F1:I11。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "85938f4e07c639ed408c003878009ec150e6b15b8e4541b8a2c64a2658980179",
+        "size": 16422,
+        "mtimeNs": 1794215867147809000
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "85938f4e07c639ed408c003878009ec150e6b15b8e4541b8a2c64a2658980179",
+        "size": 16422,
+        "mtimeNs": 1794215867147809000
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "excel_get_context": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "activeSheet",
+            "formulas",
+            "headers",
+            "observation",
+            "parallel",
+            "quality",
+            "recommendedOutput",
+            "saved",
+            "selection",
+            "sheets",
+            "usedRange",
+            "workbook",
+            "workbookFullName"
+          ]
+        },
+        "excel_list_sheets": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "count",
+            "parallel",
+            "sheets",
+            "workbook"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-57",
+      "tool": "word_style_modify",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 12.81,
+      "errorCode": "INVALID_PARAMS",
+      "message": "样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）",
+      "failures": [
+        "工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。",
+        "写工具返回成功但文件未变化（未落盘）"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "X-06",
+      "tool": "excel_analyze_data",
+      "app": "excel",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.94,
+      "errorCode": "",
+      "message": "已生成数据摘要，源区域 'Data'!A1:C9。 输出到 'Data'!H1:K11。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "85938f4e07c639ed408c003878009ec150e6b15b8e4541b8a2c64a2658980179",
+        "size": 16422,
+        "mtimeNs": 1794215867147809000
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "308747dd8bc91497611b904c3d52d0f10a562b38a0c3078aeb8c23aac6af6ccb",
+        "size": 16733,
+        "mtimeNs": 1794217204073768100
+      },
+      "outputs": [],
+      "note": "Check.md 把该工具记为 R，但传 targetRange 时会写工作表；验证落盘",
+      "readback": {
+        "excel_read_range": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "address",
+            "cells",
+            "columns",
+            "columnsTruncated",
+            "endRow",
+            "hasMoreRows",
+            "maxColumns",
+            "maxRows",
+            "nextCursor",
+            "observation",
+            "parallel",
+            "returnedColumns",
+            "returnedRows",
+            "rows",
+            "sheet",
+            "sheetDefaulted",
+            "startRow",
+            "totalEstimate",
+            "totalRows",
+            "truncated",
+            "values"
+          ]
+        }
+      }
+    },
+    {
+      "id": "X-07",
+      "tool": "word_style_modify",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.48,
+      "errorCode": "",
+      "message": "已修改样式「正文」定义，1 项回读一致。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "79a30400464b8515dc946ef428b134b8cba8ac262dd9719e70a89ef6e67a48c5",
+        "size": 37904,
+        "mtimeNs": 1794217211394212800
+      },
+      "outputs": [],
+      "note": "与 W-57 对照：中文 Office 下可用本地化样式名 正文",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    }
+  ]
+}

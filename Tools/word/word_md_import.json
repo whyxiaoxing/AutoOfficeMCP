@@ -1,11 +1,22 @@
 {
   "id": "word_md_import",
   "name": "word_md_import",
-  "description": "把 Markdown 子集插入当前文档指定位置：标题 #→标题样式、-/* 列表→项目符号、1. 列表→编号列表、普通段落、表格行→制表符分隔文本；支持 **粗体**、*斜体*、__粗体__、_斜体_ 行内格式。内容追加/插入，不覆盖其他部分。示例：word_md_import {\"markdown\":\"# 标题\\n\\n正文 **重点**。\",\"position\":\"end\"}；读文件：{\"inputPath\":\"C:\\\\temp\\\\doc.md\",\"position\":\"cursor\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "markdown",
       "type": "string",
@@ -22,13 +33,25 @@
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "插入位置：start/end/cursor/paragraph，默认 cursor。"
+      "description": "插入位置：start/end/cursor/paragraph；单工具省略时默认 end，office_batch 内省略时保持 cursor。end 时最后一个块由文档最终段落标记终止；paragraph/start/cursor 每个块都有独立段落标记。"
     },
     {
       "name": "paragraphIndex",
       "type": "integer",
       "required": false,
-      "description": "position=paragraph 时的 1 基段号（插入到该段起点之前）。"
+      "description": "position=paragraph 时的 1 基段号（插入到该段起点之前）；插入后目标段号向后偏移 blockCount（不再额外 +1）；默认不允许表格单元格段作为锚点，见 allowTableAnchor。任何改变段落数/字符偏移的写命令后旧段号可能失效。"
+    },
+    {
+      "name": "allowTableAnchor",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 false：position=paragraph 的锚点位于表格单元格时拒绝写入并返回 INVALID_PARAMS（消息含表号与行列）；true 时保留写入行为，响应 data.anchorInTable=true。"
+    },
+    {
+      "name": "autoResolveTableAnchor",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 false；为 true 时把表格单元格锚点自动解析为表格前最近的非表格正文段，响应 data.anchorResolvedFrom/anchorResolvedTo 说明调整前后段号（优先于 allowTableAnchor）。"
     },
     {
       "name": "headingOffset",

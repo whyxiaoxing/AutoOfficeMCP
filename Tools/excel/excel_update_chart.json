@@ -1,11 +1,11 @@
 {
   "id": "excel_update_chart",
   "name": "excel_update_chart",
-  "description": "更新现有图表：数据源 dataRange、标题 title/removeTitle、类型 type、位置 position 与宽高 width/height、plotBy。chartName 可用内嵌图表名或 Sheet!图表名；可选 sheetName 缩小白查找范围。部分属性应用后失败会返回 PARTIAL_APPLY，并说明已应用项。示例：chartName=\"Chart 1\", title=\"新标题\", type=\"line\", dataRange=\"Data!A1:B10\"。",
   "appType": "excel",
   "category": "format",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "chartName", "type": "string", "required": true, "description": "图表名，支持 Sheet!图表名。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "图表所在工作表。" },
     { "name": "dataRange", "type": "string", "required": false, "description": "新的数据源区域。" },

@@ -1,13 +1,13 @@
 {
   "id": "ppt_set_bullet",
   "name": "ppt_set_bullet",
-  "description": "设置项目符号开关、层级与符号样式。shapeId 省略时作用于该页所有带文本框的形状；level 支持 0..8（按 PowerPoint 1..5 级钳制）。",
   "appType": "ppt",
   "category": "格式",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "shapeId", "type": "integer", "required": false, "description": "目标形状 ID；省略时作用于该页所有带文本框的形状。" },
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "幻灯片索引：省略/-1=当前页，0=第一页，1..N=1 基索引。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
     { "name": "enabled", "type": "boolean", "required": false, "description": "是否启用项目符号，默认 true。" },
     { "name": "level", "type": "integer", "required": false, "description": "层级 0..8（按 1..5 钳制）。" },
     { "name": "bulletChar", "type": "string", "required": false, "description": "符号字符，或 number/dash/dot。" }

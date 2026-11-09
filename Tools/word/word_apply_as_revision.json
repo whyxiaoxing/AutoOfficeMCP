@@ -1,11 +1,22 @@
 {
   "id": "word_apply_as_revision",
   "name": "word_apply_as_revision",
-  "description": "在指定段落中精确查找 original 并替换为 corrected，先开启 TrackRevisions 使改动成为修订，完成后恢复原修订开关；回读修订增量。示例：word_apply_as_revision {\"paragraphIndex\":3,\"original\":\"旧文本\",\"corrected\":\"新文本\",\"matchCase\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "paragraphIndex",
       "type": "integer",

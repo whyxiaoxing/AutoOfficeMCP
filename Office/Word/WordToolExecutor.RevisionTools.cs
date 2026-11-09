@@ -462,19 +462,13 @@ namespace Office.WordTools
             Word.Document original = null;
             Word.Document revised = null;
             Word.Document compared = null;
-            Word.Document previous = null;
+            // T06：toolManaged 作业下 worker 不预打开主文档，OfficeSession.WordDocument 允许为空，
+            // 且不参与对比/保存流程；不得回退用户 ActiveDocument。
+            Word.Document previous = OfficeSession.WordDocument;
             bool screenCaptured = false;
             bool screenOriginal = false;
             bool alertsCaptured = false;
             Word.WdAlertLevel alertsOriginal = Word.WdAlertLevel.wdAlertsAll;
-            try
-            {
-                previous = application.ActiveDocument;
-            }
-            catch
-            {
-                previous = null;
-            }
 
             try
             {
@@ -561,6 +555,7 @@ namespace Office.WordTools
                 data["revisionCount"] = revisions;
                 data["bytes"] = info.Length;
                 data["overwroteExisting"] = existed;
+                data["saved"] = true;
                 data["activeDocumentModified"] = false;
                 data["note"] = "对比稿已保存并关闭；原始/修订文档以只读方式临时打开，当前活动文档未修改。";
 
@@ -592,7 +587,7 @@ namespace Office.WordTools
                         Console.Error.WriteLine("[word] 恢复活动文档失败：" + ex.Message);
                     }
                 }
-                ComHelper.Release(previous);
+                // previous 来自 OfficeSession.WordDocument，由 runner 持有，本工具不 Release。
                 if (alertsCaptured)
                 {
                     try

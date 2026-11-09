@@ -1,0 +1,280 @@
+{
+  "runId": "20261109-165829",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T16:58:49",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 10,
+    "PASS": 8,
+    "GATED": 2,
+    "FAIL": 0,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "C-02",
+      "tool": "office_batch",
+      "app": "common",
+      "mode": "O",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.92,
+      "errorCode": "",
+      "message": "office_batch 已完成 1 项命令。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "E-59",
+      "tool": "excel_read_range",
+      "app": "excel",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 4.63,
+      "errorCode": "",
+      "message": "已读取 'Data'!A1:C5。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "E-74",
+      "tool": "excel_write_data",
+      "app": "excel",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.77,
+      "errorCode": "",
+      "message": "已写入 'Data'!E1:F2（2 行 × 2 列）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f0c892c6d1dd5274e174d5865c33cd81db1d2366393e8f8f5639e885d5e832ba",
+        "size": 16479,
+        "mtimeNs": 1794214715847359200
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-21",
+      "tool": "ppt_get_presentation_info",
+      "app": "ppt",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 6.48,
+      "errorCode": "",
+      "message": "已读取演示文稿信息：check-B-P-21.pptx，共 2 张幻灯片。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-32",
+      "tool": "ppt_insert_slide",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 4.63,
+      "errorCode": "",
+      "message": "已插入第 3 张幻灯片。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "e61f43495b38010862a3df221659f339ba287598f8d65de499dec9b478929494",
+        "size": 60267,
+        "mtimeNs": 1794214720353812000
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "W-65",
+      "tool": "word_table_read",
+      "app": "word",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.7,
+      "errorCode": "",
+      "message": "已读取表格 1 的 3×3 单元格。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "X-02",
+      "tool": "office_batch",
+      "app": "common",
+      "mode": "O",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 0.08,
+      "errorCode": "INVALID_PARAMS",
+      "message": "本批次全部为只读命令，savePolicy 必须为 none；显式传 save 不会产生可保存的写入，已拒绝。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": "全只读批次 + savePolicy=save 必须拒绝"
+    },
+    {
+      "id": "X-03",
+      "tool": "office_batch",
+      "app": "common",
+      "mode": "O",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.65,
+      "errorCode": "",
+      "message": "office_batch 已完成 1 项命令。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "402fe9216f6aed3184812e22715ea9c42c13e3a5e93b2a4ed3edd7c62f32eb53",
+        "size": 16475,
+        "mtimeNs": 1794214725167371600
+      },
+      "outputs": [],
+      "note": "含写命令批次应成功并落盘"
+    },
+    {
+      "id": "X-04",
+      "tool": "office_batch",
+      "app": "common",
+      "mode": "O",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 0.08,
+      "errorCode": "INVALID_PARAMS",
+      "message": "commands[0].arguments 不允许包含「file」；file/savePolicy/readOnly/openMode 由 office_batch 入口统一提供。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": "commands[].arguments 不允许携带 file"
+    },
+    {
+      "id": "X-05",
+      "tool": "office_batch",
+      "app": "common",
+      "mode": "O",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 0.94,
+      "errorCode": "",
+      "message": "office_batch 已完成 1 项命令。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": "office_batch 合法只读批次基线"
+    }
+  ]
+}

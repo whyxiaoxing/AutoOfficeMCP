@@ -1,11 +1,22 @@
 {
   "id": "word_normalize_headings",
   "name": "word_normalize_headings",
-  "description": "把“手工编号 + 标题文字”的正文段转换为标题样式：识别第X章/第X节、一、二、、（一）、1. / 1.2 / 1.2.3 + 空格、1 空格 标题等格式，去掉手工编号文本并套用“标题 N”样式；addNumbering=true 时尝试把多级编号链接到标题样式（编号进样式）。示例：word_normalize_headings {\"range\":\"all\",\"addNumbering\":true,\"maxLevel\":3}；只转换指定段：{\"paragraphIndexes\":[4,7]}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "range",
       "type": "string",

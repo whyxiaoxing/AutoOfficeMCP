@@ -1,11 +1,22 @@
 {
   "id": "word_style_audit",
   "name": "word_style_audit",
-  "description": "只读排版治理审计：统计样式使用量，对比段落直接格式化（字体/字号/加粗/颜色/段落缩进等）与样式定义，并识别“手工编号、整段加粗、字号偏大”的正文段，报告应套用的标题样式。示例：word_style_audit {\"range\":\"all\",\"maxFindings\":50}；只审计选区：{\"range\":\"selection\"}；指定段：{\"paragraphIndexes\":[3,4,10]}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "range",
       "type": "string",

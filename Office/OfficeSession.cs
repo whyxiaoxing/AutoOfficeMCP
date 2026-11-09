@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Office.Config;
 using Office.Undo;
+using Excel = Microsoft.Office.Interop.Excel;
 using ExcelApplication = Microsoft.Office.Interop.Excel.Application;
 using WordApplication = Microsoft.Office.Interop.Word.Application;
 using PowerPointApplication = Microsoft.Office.Interop.PowerPoint.Application;
@@ -63,6 +64,44 @@ namespace Office
         // T10：每个常驻 STA worker 持有独立撤销栈，避免 A 用户撤销 B 用户的修改。
         [ThreadStatic]
         private static UndoStack _undoStackOverride;
+
+        // T06：worker 作业的文档上下文载体，全部线程静态、仅对设置它的线程可见；
+        // 作业结束 Dispose 后恢复上一层（支持嵌套），严禁跨作业持有。
+        [ThreadStatic]
+        private static Word.Document _wordDocumentOverride;
+
+        [ThreadStatic]
+        private static Excel.Workbook _excelWorkbookOverride;
+
+        [ThreadStatic]
+        private static PowerPoint.Presentation _powerPointPresentationOverride;
+
+        [ThreadStatic]
+        private static bool _workerJob;
+
+        /// <summary>T06：当前 worker 作业注入的 Word 文档；未注入（非 worker 或 toolManaged）时为 null。</summary>
+        public static Word.Document WordDocument
+        {
+            get { return _wordDocumentOverride; }
+        }
+
+        /// <summary>T06：当前 worker 作业注入的 Excel 工作簿；未注入（非 worker 或 toolManaged）时为 null。</summary>
+        public static Excel.Workbook ExcelWorkbook
+        {
+            get { return _excelWorkbookOverride; }
+        }
+
+        /// <summary>T06：当前 worker 作业注入的 PowerPoint 演示文稿；未注入时为 null。</summary>
+        public static PowerPoint.Presentation PowerPointPresentation
+        {
+            get { return _powerPointPresentationOverride; }
+        }
+
+        /// <summary>T06：当前线程是否处于 worker 作业作用域。</summary>
+        public static bool IsWorkerJob
+        {
+            get { return _workerJob; }
+        }
 
         /// <summary>跨工具调用的撤销节点栈；只保存 Restorable=true 的节点。</summary>
         public static UndoStack UndoStack
@@ -199,6 +238,46 @@ namespace Office
             PowerPointApplication previous = _powerPointApplicationOverride;
             _powerPointApplicationOverride = application;
             return new ApplicationOverrideScope(delegate { _powerPointApplicationOverride = previous; });
+        }
+
+        /// <summary>
+        /// T06 worker 作业专用：在本线程注入目标 Word 文档。
+        /// 作用域内 Word 工具只认 OfficeSession.WordDocument；Dispose 恢复上一层（支持嵌套）。
+        /// 允许传 null（toolManaged 作业没有预打开文档），此时上下文为空，工具须自行失败。
+        /// </summary>
+        public static IDisposable UseWordDocument(Word.Document document)
+        {
+            ComHelper.EnsureSta("OfficeSession.UseWordDocument");
+            Word.Document previous = _wordDocumentOverride;
+            _wordDocumentOverride = document;
+            return new ApplicationOverrideScope(delegate { _wordDocumentOverride = previous; });
+        }
+
+        /// <summary>T06 worker 作业专用：在本线程注入目标 Excel 工作簿，语义同 UseWordDocument。</summary>
+        public static IDisposable UseExcelWorkbook(Excel.Workbook workbook)
+        {
+            ComHelper.EnsureSta("OfficeSession.UseExcelWorkbook");
+            Excel.Workbook previous = _excelWorkbookOverride;
+            _excelWorkbookOverride = workbook;
+            return new ApplicationOverrideScope(delegate { _excelWorkbookOverride = previous; });
+        }
+
+        /// <summary>T06 worker 作业专用：在本线程注入目标 PowerPoint 演示文稿，语义同 UseWordDocument。</summary>
+        public static IDisposable UsePowerPointPresentation(PowerPoint.Presentation presentation)
+        {
+            ComHelper.EnsureSta("OfficeSession.UsePowerPointPresentation");
+            PowerPoint.Presentation previous = _powerPointPresentationOverride;
+            _powerPointPresentationOverride = presentation;
+            return new ApplicationOverrideScope(delegate { _powerPointPresentationOverride = previous; });
+        }
+
+        /// <summary>T06：标记当前线程处于 worker 作业作用域；Dispose 恢复上一层标记。</summary>
+        public static IDisposable UseWorkerJob()
+        {
+            ComHelper.EnsureSta("OfficeSession.UseWorkerJob");
+            bool previous = _workerJob;
+            _workerJob = true;
+            return new ApplicationOverrideScope(delegate { _workerJob = previous; });
         }
 
         /// <summary>

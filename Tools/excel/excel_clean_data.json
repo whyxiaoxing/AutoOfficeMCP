@@ -1,11 +1,11 @@
 {
   "id": "excel_clean_data",
   "name": "excel_clean_data",
-  "description": "数据清洗。operation=removeduplicates 删除重复行；fillempty 用 fillValue（默认 \"0\"）填充空单元格；trim 去除文本首尾空格；replace 在区域内查找替换（replaceText 为空表示删除）。示例：range=\"Data!A1:F100\", operation=\"fillempty\", fillValue=\"未知\"。removeduplicates 属于结构变更，不登记自动撤销；其余操作提供区域快照撤销。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "待清洗区域。" },
     { "name": "operation", "type": "string", "required": true, "description": "removeduplicates / fillempty / trim / replace。" },
     { "name": "fillValue", "type": "string", "required": false, "description": "fillempty 的填充值，默认 \"0\"。" },

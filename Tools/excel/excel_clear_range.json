@@ -1,11 +1,11 @@
 {
   "id": "excel_clear_range",
   "name": "excel_clear_range",
-  "description": "清除区域内容或格式。scope=contents 仅清内容并保留数字格式（ClearContents）；formats 清格式；all 清全部（Clear）；comments 清批注；hyperlinks 清超链接。返回清除单元格计数。示例：range=\"Data!A2:D100\", scope=\"contents\"。数字格式保留是该工具的关键验收语义。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "要清除的区域。" },
     { "name": "scope", "type": "string", "required": false, "description": "contents（默认）/formats/all/comments/hyperlinks。" }
   ]

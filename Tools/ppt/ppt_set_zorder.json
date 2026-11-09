@@ -1,13 +1,13 @@
 {
   "id": "ppt_set_zorder",
   "name": "ppt_set_zorder",
-  "description": "调整指定形状在页面上的层级（z-order）。position=front/back/forward/backward 分别对应置于顶层/底层/上移一层/下移一层；返回调整前后的 ZOrderPosition 和形状总数，便于重叠排版后验证。示例：ppt_set_zorder {\"shapeId\":12,\"position\":\"front\"}。",
   "appType": "ppt",
   "category": "形状操作",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "shapeId", "type": "integer", "required": true, "description": "目标形状 id（ppt_list_shapes 返回的 shapeId）。" },
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "幻灯片索引：省略/-1=当前页，0=第一页，1..N=1 基索引。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
     { "name": "position", "type": "string", "required": true, "description": "层级调整方向：front、back、forward、backward。" }
   ]
 }

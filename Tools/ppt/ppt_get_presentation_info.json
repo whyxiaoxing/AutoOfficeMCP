@@ -1,9 +1,10 @@
 {
   "id": "ppt_get_presentation_info",
   "name": "ppt_get_presentation_info",
-  "description": "读取当前活动演示文稿的元信息：文件路径、总页数、当前页、页面尺寸、宽高比、只读与未保存状态。是所有 slideIndex=-1（当前页）语义与写后验证的前提。示例：ppt_get_presentation_info {}。",
   "appType": "ppt",
   "category": "读取",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" }
+  ]
 }

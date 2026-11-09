@@ -10,6 +10,17 @@ using Word = Microsoft.Office.Interop.Word;
 namespace Office.WordTools
 {
     /// <summary>
+    /// 样式读取结果。区分“正常空样式”和“COM API 读取失败”：
+    /// Empty 返回空字符串且不是错误；ApiError 必须由调用方显式处理，不能伪装成空样式。
+    /// </summary>
+    internal enum StyleReadStatus
+    {
+        Ok,
+        Empty,
+        ApiError
+    }
+
+    /// <summary>
     /// Word COM 通用操作：范围创建、段落定位、文本清洗、样式/表格/图片索引与轻量快照。
     /// 所有返回 COM 对象的方法都要求调用方 finally Release；本类内部对象一律自行释放。
     /// </summary>
@@ -175,11 +186,40 @@ namespace Office.WordTools
             }
         }
 
+        /// <summary>
+        /// 读取范围样式名（兼容旧调用方）。
+        /// Ok/Empty 返回样式名或空字符串；ApiError 抛出 OfficeComException（消息含原始 HRESULT），
+        /// 不再把 COM 异常伪装成空字符串。需要区分 Empty 与 ApiError 时请用 TryReadStyleName。
+        /// </summary>
         public static string ReadStyleName(Word.Range range)
         {
+            string styleName;
+            string errorMessage;
+            StyleReadStatus status = TryReadStyleName(range, out styleName, out errorMessage);
+            if (status == StyleReadStatus.ApiError)
+            {
+                throw new OfficeComException(
+                    OfficeErrorCode.INTERNAL_ERROR,
+                    "读取段落样式失败：" + errorMessage);
+            }
+            return styleName;
+        }
+
+        /// <summary>
+        /// 尝试读取范围样式名，区分三种结果：
+        /// Ok（正常返回非空样式名）、Empty（正常返回 null/空，返回 string.Empty，不是错误）、
+        /// ApiError（get_Style 抛 COM 异常，errorMessage 含 HRESULT/原始消息）。
+        /// </summary>
+        internal static StyleReadStatus TryReadStyleName(
+            Word.Range range,
+            out string styleName,
+            out string errorMessage)
+        {
+            styleName = string.Empty;
+            errorMessage = string.Empty;
             if (range == null)
             {
-                return string.Empty;
+                return StyleReadStatus.Empty;
             }
             object styleObject = null;
             Word.Style style = null;
@@ -188,23 +228,53 @@ namespace Office.WordTools
                 styleObject = range.get_Style();
                 if (styleObject == null)
                 {
-                    return string.Empty;
+                    return StyleReadStatus.Empty;
                 }
                 style = styleObject as Word.Style;
-                if (style != null)
+                string name = style != null
+                    ? (style.NameLocal ?? string.Empty)
+                    : (styleObject.ToString() ?? string.Empty);
+                if (string.IsNullOrEmpty(name))
                 {
-                    return style.NameLocal ?? string.Empty;
+                    return StyleReadStatus.Empty;
                 }
-                return styleObject.ToString();
+                styleName = name;
+                return StyleReadStatus.Ok;
             }
-            catch
+            catch (Exception ex)
             {
-                return string.Empty;
+                errorMessage = DescribeStyleReadError(ex);
+                return StyleReadStatus.ApiError;
             }
             finally
             {
                 ComHelper.Release(styleObject, style);
             }
+        }
+
+        /// <summary>
+        /// 生成样式读取错误文本：保留 OfficeErrorMapper 的中文说明，并确保异常链中的 COMException
+        /// 即使被包装也带有 HRESULT。
+        /// </summary>
+        private static string DescribeStyleReadError(Exception exception)
+        {
+            string message = OfficeErrorMapper.DescribeException(exception, OfficeApp.Word);
+            Exception current = exception;
+            while (current != null)
+            {
+                if (current is System.Runtime.InteropServices.COMException)
+                {
+                    string hresult = "HRESULT: 0x" +
+                        current.HResult.ToString("X8", CultureInfo.InvariantCulture);
+                    if (message.IndexOf(hresult, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        message = message + "（" + hresult + "）";
+                    }
+                    break;
+                }
+                current = current.InnerException;
+            }
+            return message;
         }
 
         public static string ReadTableStyleName(Word.Table table)
@@ -285,6 +355,104 @@ namespace Office.WordTools
                                  .Replace('\v', '\n')
                                  .Replace('\f', '\n');
             return cleaned.TrimEnd('\n');
+        }
+
+        /// <summary>
+        /// 读取段落文本并按字符位置剔除内联对象（图片/OLE 等），供"可替换文本"场景使用。
+        /// 关键：Range.Text 的字符索引与 range.Start 偏移一一对应；先收集
+        /// InlineShapes[i].Range.Start - paragraph.Range.Start 作为剔除下标，
+        /// 再按从后往前顺序删除，避免下标位移。按位置删除而不是按字符内容删除，
+        /// 因此正文中合法的 "/" 不会被误删；仅额外剔除 \u0001 等对象控制字符。
+        /// </summary>
+        public static string CleanParagraphTextWithoutInlineShapes(
+            Word.Paragraph paragraph,
+            out int inlineShapeCount)
+        {
+            inlineShapeCount = 0;
+            if (paragraph == null)
+            {
+                return string.Empty;
+            }
+
+            Word.Range range = null;
+            Word.InlineShapes inlineShapes = null;
+            try
+            {
+                range = paragraph.Range;
+                string rawText = range.Text ?? string.Empty;
+                int paragraphStart = range.Start;
+                try
+                {
+                    inlineShapes = range.InlineShapes;
+                    inlineShapeCount = inlineShapes == null ? 0 : inlineShapes.Count;
+                }
+                catch (Exception)
+                {
+                    // 个别文档/版本读取 InlineShapes 可能失败；此时按纯文本处理。
+                    inlineShapes = null;
+                    inlineShapeCount = 0;
+                }
+
+                if (inlineShapeCount > 0 && rawText.Length > 0)
+                {
+                    List<int> positions = new List<int>(inlineShapeCount);
+                    for (int index = 1; index <= inlineShapeCount; index++)
+                    {
+                        Word.InlineShape shape = null;
+                        Word.Range shapeRange = null;
+                        try
+                        {
+                            shape = inlineShapes[index];
+                            shapeRange = shape.Range;
+                            int offset = shapeRange.Start - paragraphStart;
+                            if (offset >= 0 && offset < rawText.Length)
+                            {
+                                positions.Add(offset);
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            // 单个对象位置读取失败时跳过，不影响其余文本提取。
+                        }
+                        finally
+                        {
+                            ComHelper.Release(shapeRange, shape);
+                        }
+                    }
+
+                    positions.Sort();
+                    StringBuilder builder = new StringBuilder(rawText);
+                    for (int index = positions.Count - 1; index >= 0; index--)
+                    {
+                        builder.Remove(positions[index], 1);
+                    }
+                    rawText = builder.ToString();
+                }
+
+                string cleaned = CleanParagraphText(rawText);
+                StringBuilder withoutControls = new StringBuilder(cleaned.Length);
+                foreach (char value in cleaned)
+                {
+                    if (IsInlineObjectControlChar(value))
+                    {
+                        continue;
+                    }
+                    withoutControls.Append(value);
+                }
+                return withoutControls.ToString();
+            }
+            finally
+            {
+                ComHelper.Release(inlineShapes, range);
+            }
+        }
+
+        private static bool IsInlineObjectControlChar(char value)
+        {
+            // Word 对象字符：\u0001 内嵌对象、\u0002 脚注/尾注引用、
+            // \u0005 批注引用、\u0008 绘图对象。保留 \t/\n 等正常空白。
+            return value == '\u0001' || value == '\u0002' ||
+                   value == '\u0005' || value == '\u0008';
         }
 
         public static string NormalizePreview(string text, int maxLength)
@@ -672,6 +840,99 @@ namespace Office.WordTools
             finally
             {
                 ComHelper.Release(equations, fields, shapeRange, inlineShapes, tables);
+            }
+        }
+
+        /// <summary>
+        /// 判断段落是否位于表格单元格内，并返回 1 基表号与单元格行列号。
+        /// 优先使用 range.Information[wdWithInTable]，辅以 range.Tables.Count 兜底；
+        /// tableIndex 复用 FindTableIndex 的 1 基口径，供 T16 锚点校验复用。
+        /// </summary>
+        public static bool IsParagraphInTable(
+            Word.Paragraph paragraph,
+            out int tableIndex,
+            out int row,
+            out int col)
+        {
+            tableIndex = 0;
+            row = 0;
+            col = 0;
+            if (paragraph == null)
+            {
+                return false;
+            }
+
+            Word.Range range = null;
+            Word.Tables tables = null;
+            Word.Table table = null;
+            Word.Document rangeDocument = null;
+            Word.Cells cells = null;
+            Word.Cell cell = null;
+            try
+            {
+                range = paragraph.Range;
+
+                bool inTable;
+                bool informationOk = true;
+                try
+                {
+                    object information = range.Information[Word.WdInformation.wdWithInTable];
+                    inTable = information != null && Convert.ToBoolean(information);
+                }
+                catch (Exception)
+                {
+                    inTable = false;
+                    informationOk = false;
+                }
+
+                // Information 读取成功且明确不在表格内时直接返回，避免每段创建 Tables 集合。
+                if (informationOk && !inTable)
+                {
+                    return false;
+                }
+
+                int tableCount = 0;
+                try
+                {
+                    tables = range.Tables;
+                    tableCount = tables == null ? 0 : tables.Count;
+                }
+                catch (Exception)
+                {
+                    tables = null;
+                    tableCount = 0;
+                }
+                if (!inTable && tableCount == 0)
+                {
+                    return false;
+                }
+
+                if (tableCount > 0)
+                {
+                    table = tables[1];
+                    rangeDocument = range.Document;
+                    tableIndex = FindTableIndex(rangeDocument, table);
+                }
+
+                try
+                {
+                    cells = range.Cells;
+                    if (cells != null && cells.Count > 0)
+                    {
+                        cell = cells[1];
+                        row = cell.RowIndex;
+                        col = cell.ColumnIndex;
+                    }
+                }
+                catch (Exception)
+                {
+                    // 合并单元格等场景可能无法读取 Cells[1]；保留 inTable 基础判定。
+                }
+                return true;
+            }
+            finally
+            {
+                ComHelper.Release(cell, cells, table, rangeDocument, tables, range);
             }
         }
 

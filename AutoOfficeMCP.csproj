@@ -100,13 +100,11 @@
     <Compile Include="Program.cs" />
     <Compile Include="Common\CommonArgumentReader.cs" />
     <Compile Include="Common\CommonBatchService.cs" />
-    <Compile Include="Common\CommonDocumentLifecycleService.cs" />
     <Compile Include="Common\CommonDocumentService.cs" />
     <Compile Include="Common\CommonOfficeAccess.cs" />
     <Compile Include="Common\CommonResults.cs" />
     <Compile Include="Common\CommonToolExecutor.cs" />
     <Compile Include="Common\CommonToolNames.cs" />
-    <Compile Include="Common\CommonWindowService.cs" />
     <Compile Include="Protocol\JsonRpcRequest.cs" />
     <Compile Include="Protocol\JsonRpcResponse.cs" />
     <Compile Include="Protocol\McpProtocolHandler.cs" />

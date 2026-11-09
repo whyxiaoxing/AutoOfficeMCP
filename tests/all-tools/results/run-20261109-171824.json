@@ -1,0 +1,1329 @@
+{
+  "runId": "20261109-171824",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:20:02",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 21,
+    "PASS": 16,
+    "GATED": 3,
+    "FAIL": 2,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "W-02",
+      "tool": "word_apply_style",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 12.98,
+      "errorCode": "",
+      "message": "已将 1 个段落应用样式「标题 1」（请求：Heading1）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "3953ff2d321fa45964ddd0b095e06c1d115080e6dc6f3e44943e26d01137a7ba",
+        "size": 38037,
+        "mtimeNs": 1794215913627792700
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_get_paragraph_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "alignment",
+            "bold",
+            "col",
+            "fontName",
+            "fontSize",
+            "hasInlineImages",
+            "inTable",
+            "index",
+            "inlineShapeCount",
+            "italic",
+            "observation",
+            "paragraph",
+            "parallel",
+            "row",
+            "style",
+            "tableIndex",
+            "text",
+            "textWithoutInlineShapes"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-05",
+      "tool": "word_cjk_spacing",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 20.47,
+      "errorCode": "",
+      "message": "已在 1 段的 2 个中西文边界插入空格（范围：全文（20 段）），全部回读校验通过。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "e2a9fa0d93551637fc97633cbecf0f5afa35e468f32f557dcc3363fdbb2d4ad4",
+        "size": 38019,
+        "mtimeNs": 1794215915652826500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-07",
+      "tool": "word_comment_add",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 19.1,
+      "errorCode": "",
+      "message": "已在第 3 段添加批注 #3。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "185231900fe6b3750715eadc08109360093135a86d46f1e87699a5426fd32a8c",
+        "size": 38093,
+        "mtimeNs": 1794215915139138100
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_comments_read": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-09",
+      "tool": "word_comment_resolve",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 17.18,
+      "errorCode": "INVALID_PARAMS",
+      "message": "工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。） | 工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）；写工具返回成功但文件未变化（未落盘）；批注 1 未标记完成：False",
+      "failures": [
+        "工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）",
+        "写工具返回成功但文件未变化（未落盘）",
+        "批注 1 未标记完成：False"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_comments_read": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-13",
+      "tool": "word_delete_text",
+      "app": "word",
+      "mode": "D",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.87,
+      "errorCode": "",
+      "message": "已删除全文 252 个字符。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "317ccba2d0d363d0ec7680b7ffd0678cf4a16eff5fbe2321664c56552d7e12f2",
+        "size": 19474,
+        "mtimeNs": 1794215925202106900
+      },
+      "outputs": [],
+      "note": "worker 无持久选区；range=selection 为空操作，改用 all 验证删除",
+      "readback": {
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-20",
+      "tool": "word_field_update_all",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 10.49,
+      "errorCode": "",
+      "message": "已刷新 0 个域和 0 个目录。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "基线无域/目录，刷新为合法空操作",
+      "readback": {
+        "word_fields_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "fields",
+            "items",
+            "observation",
+            "outdatedNote",
+            "parallel",
+            "returned",
+            "total",
+            "totalPages",
+            "warnings"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-22",
+      "tool": "word_find_and_select",
+      "app": "word",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.29,
+      "errorCode": "",
+      "message": "已选中普通文本（第 2 段，5 字符）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_find_and_select": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "anchor",
+            "matchKind",
+            "observation",
+            "paragraphIndex",
+            "parallel",
+            "persistsAcrossCalls",
+            "query",
+            "rangeEnd",
+            "rangeStart",
+            "selection",
+            "selectionAvailableWithinJob",
+            "textPreview"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-31",
+      "tool": "word_image_layout",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 6.75,
+      "errorCode": "CLIPBOARD_DISABLED",
+      "message": "工具「word_image_layout」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "依赖剪贴板，allowClipboard=false",
+      "readback": {
+        "word_images_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "floatingCount",
+            "floatingShapes",
+            "inlineCount",
+            "inlineShapes",
+            "note",
+            "observation",
+            "parallel"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-34",
+      "tool": "word_insert_equation",
+      "app": "word",
+      "mode": "C",
+      "scenario": "A",
+      "status": "GATED",
+      "durationSec": 16.33,
+      "errorCode": "CLIPBOARD_DISABLED",
+      "message": "工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "ed9ba7505817be553d8a27115ad66d2688297b35d9bc3236e0214663fd226bbd",
+        "size": 2726,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "ed9ba7505817be553d8a27115ad66d2688297b35d9bc3236e0214663fd226bbd",
+        "size": 2726,
+        "mtimeNs": 1794215840357051300
+      },
+      "outputs": [],
+      "note": "依赖剪贴板，allowClipboard=false",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-34",
+      "tool": "word_insert_equation",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "GATED",
+      "durationSec": 18.31,
+      "errorCode": "CLIPBOARD_DISABLED",
+      "message": "工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "依赖剪贴板，allowClipboard=false",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-35",
+      "tool": "word_insert_image",
+      "app": "word",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 20.6,
+      "errorCode": "",
+      "message": "已插入内嵌图片（索引 1，实际 72×48 磅）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "ed9ba7505817be553d8a27115ad66d2688297b35d9bc3236e0214663fd226bbd",
+        "size": 2726,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "14efc0aea6952a336ecea39f6072fed0423426996847125657ddaf9c3140a607",
+        "size": 25839,
+        "mtimeNs": 1794215944687633300
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_images_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "floatingCount",
+            "floatingShapes",
+            "inlineCount",
+            "inlineShapes",
+            "note",
+            "observation",
+            "parallel"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-35",
+      "tool": "word_insert_image",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 21.83,
+      "errorCode": "",
+      "message": "已插入内嵌图片（索引 2，实际 72×48 磅）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "abbf7029f1d38559d66b62a9985f91096a7d7e5729a8cc3500355af506d5cbef",
+        "size": 35407,
+        "mtimeNs": 1794215946199689300
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_images_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "floatingCount",
+            "floatingShapes",
+            "inlineCount",
+            "inlineShapes",
+            "note",
+            "observation",
+            "parallel"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-36",
+      "tool": "word_insert_table",
+      "app": "word",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 19.27,
+      "errorCode": "",
+      "message": "已插入 2×2 表格（索引 1），首行已设为标题行并加粗。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "ed9ba7505817be553d8a27115ad66d2688297b35d9bc3236e0214663fd226bbd",
+        "size": 2726,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "7e848fe760bd4bfa44d587b2fed38389c07f6b2c34a7b7d1921dc8914f64a857",
+        "size": 12709,
+        "mtimeNs": 1794215956320514600
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_tables_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeCellParagraphs",
+            "items",
+            "limitation",
+            "observation",
+            "parallel",
+            "total"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-36",
+      "tool": "word_insert_table",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 21.4,
+      "errorCode": "",
+      "message": "已插入 2×2 表格（索引 2），首行已设为标题行并加粗。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "4c5b8b61c9017772e11f054b837b778a3a89712e1a288d0e2fbe21f714e64eb8",
+        "size": 38296,
+        "mtimeNs": 1794215963097304700
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_tables_list": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeCellParagraphs",
+            "items",
+            "limitation",
+            "observation",
+            "parallel",
+            "total"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-40",
+      "tool": "word_md_export",
+      "app": "word",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 23.26,
+      "errorCode": "",
+      "message": "已导出 Markdown：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-171824\\W-40-B\\out.md（336 字符，362 字节；文档未修改）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-171824\\W-40-B\\out.md",
+          "size": 362
+        }
+      ],
+      "note": "空白文档导出 0 字节，场景 A 无意义；改在基线上验证非空",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-42",
+      "tool": "word_normalize_headings",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 25.58,
+      "errorCode": "",
+      "message": "已将 1 个手工编号段落转换为标题样式（范围：全文（20 段），并尝试把多级编号链接到标题样式）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "aad985926068a6946874df3d795e25a9914a3e509f7418ea66bbe6d01685d46b",
+        "size": 39134,
+        "mtimeNs": 1794215966650069200
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-44",
+      "tool": "word_punctuation_normalize",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 26.53,
+      "errorCode": "",
+      "message": "已规范化 1 段的 2 处标点（范围：全文（20 段），mode=auto），全部回读校验通过。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "50414c02b4358b6b3024c3f29bfc4f591903aea18d1b31f2c840ff88e5358b44",
+        "size": 37944,
+        "mtimeNs": 1794215979380198000
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-47",
+      "tool": "word_rebuild_numbering",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 25.04,
+      "errorCode": "",
+      "message": "未检测到自动编号段落，文档未修改。若编号是手工输入的，本工具不会改动。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "基线无自动编号段落，合法空操作",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-57",
+      "tool": "word_style_modify",
+      "app": "word",
+      "mode": "U",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 23.23,
+      "errorCode": "INVALID_PARAMS",
+      "message": "样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）",
+      "failures": [
+        "工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。",
+        "写工具返回成功但文件未变化（未落盘）"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_document_stats": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "characters",
+            "charactersWithSpaces",
+            "comments",
+            "documentName",
+            "emptyParagraphCount",
+            "equations",
+            "fields",
+            "floatingShapes",
+            "imageNote",
+            "imagesApprox",
+            "inlineShapes",
+            "note",
+            "observation",
+            "pages",
+            "paragraphs",
+            "paragraphsCollection",
+            "parallel",
+            "path",
+            "revisions",
+            "sections",
+            "tableCellParagraphCount",
+            "tables",
+            "words"
+          ]
+        },
+        "word_list_paragraphs": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "items",
+            "maxCount",
+            "observation",
+            "parallel",
+            "returned",
+            "total",
+            "truncated"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-59",
+      "tool": "word_table_add_row_col",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 11.77,
+      "errorCode": "",
+      "message": "已为表格 1 增加 1 行、0 列。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "9755d928953ed9ab3a3951f89146a2d3d6223dd8b44d8cfb9d0cf931354a30e2",
+        "size": 37959,
+        "mtimeNs": 1794215987326309300
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_table_read": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "endColumn",
+            "endRow",
+            "mergedCellCount",
+            "mergedCellsSuspected",
+            "note",
+            "observation",
+            "parallel",
+            "rows",
+            "startColumn",
+            "startRow",
+            "tableIndex",
+            "totalColumns",
+            "totalRows",
+            "uniform",
+            "unreadableCellCount"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W-64",
+      "tool": "word_table_merge_cells",
+      "app": "word",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.86,
+      "errorCode": "",
+      "message": "已合并表格 1 的 (1,1)-(1,2)。合并后行列索引可能变化。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "74219bc6ad0601fbafd72fdefbab33157b4faaf388b687b58d225ca8fba312e7",
+        "size": 37875,
+        "mtimeNs": 1794215852675226800
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "5f73dc96c376a1b540ae830764fa7e91c893989925c774a0420447e2e615deaf",
+        "size": 37950,
+        "mtimeNs": 1794215998361550500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "word_table_read": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "endColumn",
+            "endRow",
+            "mergedCellCount",
+            "mergedCellsSuspected",
+            "note",
+            "observation",
+            "parallel",
+            "rows",
+            "startColumn",
+            "startRow",
+            "tableIndex",
+            "totalColumns",
+            "totalRows",
+            "uniform",
+            "unreadableCellCount"
+          ]
+        }
+      }
+    }
+  ]
+}

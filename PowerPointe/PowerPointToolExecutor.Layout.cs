@@ -102,7 +102,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shapes, shape, slide, presentation);
+                ComHelper.Release(shapes, shape, slide);
             }
         }
 
@@ -186,7 +186,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(groupShape, range, shapes, slide, presentation);
+                ComHelper.Release(groupShape, range, shapes, slide);
             }
         }
 
@@ -269,7 +269,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
             }
         }
 
@@ -403,7 +403,7 @@ namespace PowerPointe
                 {
                     ComHelper.Release(item.Shape);
                 }
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -611,6 +611,8 @@ namespace PowerPointe
 
                 int beforeCount = slides.Count;
                 dynamic dynamicSlides = slides;
+                // InsertFromFile 由 PowerPoint 只读读取源文件，不创建第二个 Presentation；
+                // 源文件的统一文件锁/等待由调度层（T05）负责。
                 // 该 PIA 版本 InsertFromFile 返回 int（不是 SlideRange）；插入后按目标位置回读。
                 dynamicSlides.InsertFromFile(
                     sourcePath,
@@ -654,7 +656,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slides, presentation);
+                ComHelper.Release(slides);
             }
         }
     }

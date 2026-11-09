@@ -41,11 +41,18 @@ namespace Office.WordTools
             double? yPt = args.GetOptionalDouble("yPt");
             string altText = args.Has("altText") ? args.GetOptionalString("altText", string.Empty) : string.Empty;
             string wrapText = args.Has("wrap") ? args.GetOptionalString("wrap", null) : null;
-            if (position != "cursor" && position != "start" && position != "end")
+            if (position != "cursor" && position != "start" && position != "end" && position != "paragraph")
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "position 只支持 cursor/start/end，收到 " + position + "。");
+                    "position 只支持 cursor/start/end/paragraph，收到 " + position + "。");
+            }
+            int? paragraphIndex = args.GetOptionalInt("paragraphIndex");
+            if (position == "paragraph" && !paragraphIndex.HasValue)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。");
             }
             Word.WdWrapType wrapType = Word.WdWrapType.wdWrapSquare;
             if (!string.IsNullOrWhiteSpace(wrapText))
@@ -65,7 +72,7 @@ namespace Office.WordTools
                 false,
                 delegate(Word.Document document)
                 {
-                    return SelectImageInsertionTarget(application, document, position);
+                    return SelectImageInsertionTarget(application, document, position, paragraphIndex);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -223,6 +230,8 @@ namespace Office.WordTools
                         data["captionRequested"] = caption;
                         data["captionInserted"] = captionInserted;
                         data["warnings"] = warnings;
+                        data["position"] = position;
+                        data["paragraphIndex"] = paragraphIndex.HasValue ? paragraphIndex.Value : 0;
                         data["filePath"] = Path.GetFullPath(filePath);
                         if (caption && !captionInserted)
                         {
@@ -1053,7 +1062,8 @@ namespace Office.WordTools
         private static WordWriteTarget SelectImageInsertionTarget(
             Word.Application application,
             Word.Document document,
-            string position)
+            string position,
+            int? paragraphIndex)
         {
             if (position == "start")
             {
@@ -1063,6 +1073,15 @@ namespace Office.WordTools
             {
                 int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
                 return new WordWriteTarget(end, end, "文档末尾", "Word:Image", false, true);
+            }
+            if (position == "paragraph")
+            {
+                WordComUtil.ValidateParagraphIndex(document, paragraphIndex.Value);
+                return WordWriteTargets.Paragraph(
+                    document,
+                    paragraphIndex.Value,
+                    "Word:Paragraph:" + paragraphIndex.Value,
+                    true);
             }
             Word.Selection selection = null;
             Word.Range range = null;

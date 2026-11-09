@@ -147,6 +147,7 @@ namespace Xlsx
 
                 JObject data = new JObject();
                 data["sheet"] = context.SheetName;
+                data["sheetDefaulted"] = context.SheetDefaulted;
                 data["rows"] = totalRows;
                 data["columns"] = totalColumns;
                 data["totalRows"] = totalRows;

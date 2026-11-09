@@ -1,0 +1,292 @@
+{
+  "runId": "20261109-165939",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:00:03",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 10,
+    "PASS": 9,
+    "GATED": 0,
+    "FAIL": 1,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "E-18",
+      "tool": "excel_delete_chart",
+      "app": "excel",
+      "mode": "D",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.67,
+      "errorCode": "",
+      "message": "图表已删除：Chart 1。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "19537fd9d1818b9afaf392341ed35f0c692788c9cb622083fe9605a382f4acec",
+        "size": 13550,
+        "mtimeNs": 1794214781237873100
+      },
+      "outputs": [],
+      "note": "list_charts 返回 Format!Chart 1；带 sheetName 时必须传裸名 Chart 1"
+    },
+    {
+      "id": "E-41",
+      "tool": "excel_import",
+      "app": "excel",
+      "mode": "F",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 2.95,
+      "errorCode": "",
+      "message": "已导入 4 行 × 3 列到 'Import'!A1:C4。 | 文件类工具修改了源文件",
+      "failures": [
+        "文件类工具修改了源文件"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "65b437d9d92b7bbff2212b3ee0747307a6ec7f608deb9b7271b4278512a6751a",
+        "size": 17210,
+        "mtimeNs": 1794214783938662100
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "E-54",
+      "tool": "excel_profile_files",
+      "app": "excel",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 3.88,
+      "errorCode": "",
+      "message": "OpenXML 只读画像 6 个工作表，源文件未保存。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "E-66",
+      "tool": "excel_save_as",
+      "app": "excel",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.06,
+      "errorCode": "",
+      "message": "已另存副本：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165939\\E-66-B\\out.xlsx，原工作簿未被修改。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165939\\E-66-B\\out.xlsx",
+          "size": 16450
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "E-73",
+      "tool": "excel_update_chart",
+      "app": "excel",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 2.78,
+      "errorCode": "",
+      "message": "图表已更新：Chart 1（1 项）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "41d03e32a3ff38293aa49be0554965503394573dc5d05b5f8fee17f505f33fbc",
+        "size": 16463,
+        "mtimeNs": 1794214789014848100
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-08",
+      "tool": "ppt_copy_slide_from_file",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 3.82,
+      "errorCode": "",
+      "message": "已从 aux-base.pptx 复制第 1 页到第 2 页。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "0d9a6bfa582448af047ad99efb8d77e3b89b7d55d8d26fe46cd20ec36cdc0141",
+        "size": 61268,
+        "mtimeNs": 1794214790205333700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-32",
+      "tool": "ppt_insert_slide",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 4.43,
+      "errorCode": "",
+      "message": "已插入第 3 张幻灯片。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "7869c7903a71fdd9e6462304788fbffa1b186426f9f60bec7b72e2f4214c4976",
+        "size": 60270,
+        "mtimeNs": 1794214793006125800
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-49",
+      "tool": "ppt_set_slide_layout",
+      "app": "ppt",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.01,
+      "errorCode": "",
+      "message": "已将第 1 张幻灯片版式设置为 标题幻灯片。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "b6532bd12538a4342e9f639d79ec61519c6960312cc42a0af010e8f5d0de2716",
+        "size": 58195,
+        "mtimeNs": 1794214797124606500
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-53",
+      "tool": "ppt_ungroup_shapes",
+      "app": "ppt",
+      "mode": "D",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 5.49,
+      "errorCode": "",
+      "message": "已解开第 1 张幻灯片上的组合，得到 2 个形状。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "a07d094d53803595862b60c3584d7d787fb107d9a458aeb74b69875e6e42bb4b",
+        "size": 57703,
+        "mtimeNs": 1794214798484237700
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "W-11",
+      "tool": "word_compare_documents",
+      "app": "word",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 4.42,
+      "errorCode": "",
+      "message": "已生成修订对比稿：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165939\\W-11-B\\out.docx（4 个修订，37885 字节）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": false,
+        "sha256": "",
+        "size": 0,
+        "mtimeNs": 0
+      },
+      "fileAfter": {
+        "exists": false,
+        "sha256": "",
+        "size": 0,
+        "mtimeNs": 0
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165939\\W-11-B\\out.docx",
+          "size": 37885
+        }
+      ],
+      "note": ""
+    }
+  ]
+}

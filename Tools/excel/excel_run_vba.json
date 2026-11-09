@@ -1,11 +1,11 @@
 {
   "id": "excel_run_vba",
   "name": "excel_run_vba",
-  "description": "【最高危】执行 VBA。必须同时满足：confirm=true 且 SecurityGate 的 security.allowVba=true（默认拒绝）。代码含 Sub/Function 时直接注入临时模块执行首个过程；否则包装为 Sub Auto_Run。执行后 finally 删除临时模块。返回 Application.Run 结果、可观测变更单元格数和工作表数变化。需在 Excel 信任中心启用“信任对 VBA 工程对象模型的访问”。示例：code=\"Sub Hello()\\nRange(\\\"A1\\\").Value = \\\"Hi\\\"\\nEnd Sub\", confirm=true。",
   "appType": "excel",
   "category": "analysis",
-  "riskLevel": "high",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "code", "type": "string", "required": true, "description": "VBA 代码，可包含完整 Sub/Function 或仅过程体。" },
     { "name": "confirm", "type": "boolean", "required": true, "description": "必须显式传 true，否则返回 CANCELLED 且不执行。" }
   ]

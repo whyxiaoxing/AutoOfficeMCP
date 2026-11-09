@@ -38,28 +38,90 @@ namespace Xlsx
 
         public static Excel.Workbook RequireActiveWorkbook(Excel.Application application)
         {
+            // P0：工作簿上下文只来自 worker 作业注入，禁止回退 application.ActiveWorkbook。
+            Excel.Workbook workbook = OfficeSession.ExcelWorkbook;
+            if (workbook == null)
+            {
+                throw new OfficeComException(
+                    OfficeErrorCode.INTERNAL_ERROR,
+                    "worker 作业缺少 Excel 工作簿上下文，无法执行该工具。");
+            }
             if (application == null)
             {
                 throw new OfficeComException(OfficeErrorCode.APP_NOT_RUNNING, "Excel 应用不可用。");
             }
-            Excel.Workbook workbook = application.ActiveWorkbook;
-            if (workbook == null)
+
+            // 工具普遍在 finally 中 Release(workbook)：原先 ActiveWorkbook 属性调用会为
+            // 本次读取增加一次引用计数；改用会话字段后必须按名称再从 Workbooks 取一次，
+            // 保证释放的是本次引用，避免释放掉 runner 持有的主工作簿。
+            Excel.Workbooks workbooks = null;
+            try
             {
-                throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "当前没有打开的工作簿，请先打开或新建工作簿。");
+                workbooks = application.Workbooks;
+                Excel.Workbook acquired = workbooks[workbook.Name];
+                if (acquired != null)
+                {
+                    return acquired;
+                }
+            }
+            catch (COMException)
+            {
+                // 名称查找失败时退回会话对象；主工作簿仍由 runner 持有，不在本方法释放。
+            }
+            finally
+            {
+                ComHelper.Release(workbooks);
             }
             return workbook;
         }
 
         public static Excel.Worksheet RequireActiveWorksheet(Excel.Application application)
         {
-            object activeSheet = application.ActiveSheet;
-            Excel.Worksheet worksheet = activeSheet as Excel.Worksheet;
-            if (worksheet == null)
+            // P0：未显式指定 sheetName 时使用第一张工作表，不得读取用户当前 Sheet。
+            Excel.Workbook workbook = RequireActiveWorkbook(application);
+            try
             {
-                ComHelper.Release(activeSheet);
-                throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "当前活动对象不是普通工作表。");
+                return FirstWorksheet(workbook);
             }
-            return worksheet;
+            finally
+            {
+                ComHelper.Release(workbook);
+            }
+        }
+
+        /// <summary>返回工作簿的第一张普通工作表；调用方负责释放返回的 RCW。</summary>
+        public static Excel.Worksheet FirstWorksheet(Excel.Workbook workbook)
+        {
+            if (workbook == null)
+            {
+                throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "工作簿不可用。");
+            }
+            Excel.Sheets sheets = null;
+            object item = null;
+            try
+            {
+                sheets = workbook.Worksheets;
+                if (sheets.Count < 1)
+                {
+                    throw new OfficeComException(OfficeErrorCode.DOC_NOT_OPEN, "工作簿中没有工作表。");
+                }
+                item = sheets[1];
+                Excel.Worksheet worksheet = item as Excel.Worksheet;
+                if (worksheet == null)
+                {
+                    ComHelper.Release(item);
+                    item = null;
+                    throw new OfficeComException(
+                        OfficeErrorCode.INTERNAL_ERROR,
+                        "工作簿的第一张表不是普通工作表。");
+                }
+                item = null;
+                return worksheet;
+            }
+            finally
+            {
+                ComHelper.Release(item, sheets);
+            }
         }
 
         public static void EnsureWritable(Excel.Application application, Excel.Workbook workbook, Excel.Worksheet worksheet, string toolName)

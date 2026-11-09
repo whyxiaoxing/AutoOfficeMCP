@@ -510,7 +510,6 @@ namespace Xlsx
                     JObject partialData = new JObject();
                     partialData["chartName"] = target.ChartName;
                     partialData["sheet"] = target.SheetName;
-                    partialData["appliedCount"] = applied;
                     partialData["changedFields"] = new JArray(changedFields);
                     partialData["error"] = ex.Message;
                     ExcelUndoScope.RecordUnavailable(
@@ -518,12 +517,11 @@ namespace Xlsx
                         "已应用的图表属性不会自动回滚；请重新设置或重建图表。");
                     Observation partialObservation = Observation.Create(
                         "update_chart",
-                        "图表更新部分完成（" + applied + " 项），后续失败：" + ex.Message,
+                        "图表更新中途失败，部分属性可能已生效：" + ex.Message,
                         applied > 0);
                     partialObservation.AddTargetRef(
                         ExcelComSupport.FullAddress(target.SheetName, target.ChartName));
                     return OperationResult.PartialApplied(
-                        applied,
                         "已应用的图表属性不会自动回滚；请重新设置或重建图表。",
                         partialObservation,
                         partialData);

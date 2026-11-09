@@ -679,7 +679,6 @@ namespace Xlsx
                         "原数据验证已删除，新规则设置失败。",
                         true);
                     return OperationResult.PartialApplied(
-                        1,
                         "原数据验证规则已删除，但新规则设置失败：" + ex.Message +
                         "。请检查参数或重新设置；不会自动回放。",
                         partialObservation,

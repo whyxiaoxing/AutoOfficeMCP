@@ -35,11 +35,19 @@ namespace Office.WordTools
             bool caption = args.GetOptionalBool("caption", false);
             string position = (args.GetOptionalString("position", "cursor") ?? "cursor")
                 .Trim().ToLowerInvariant();
-            if (position != "start" && position != "cursor" && position != "end")
+            if (position != "start" && position != "cursor" && position != "end" &&
+                position != "paragraph")
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "position 只支持 start/cursor/end，收到 " + position + "。");
+                    "position 只支持 start/cursor/end/paragraph，收到 " + position + "。");
+            }
+            int? paragraphIndex = args.GetOptionalInt("paragraphIndex");
+            if (position == "paragraph" && !paragraphIndex.HasValue)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。");
             }
             string dataError = ValidateTableDataShape(data, rows, cols);
             if (dataError != null)
@@ -71,7 +79,7 @@ namespace Office.WordTools
                 false,
                 delegate(Word.Document document)
                 {
-                    return SelectTableInsertionTarget(application, document, position);
+                    return SelectTableInsertionTarget(application, document, position, paragraphIndex);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -212,6 +220,8 @@ namespace Office.WordTools
                         resultData["columnWidths"] = columnWidthResults;
                         resultData["captionRequested"] = caption;
                         resultData["captionInserted"] = captionInserted;
+                        resultData["position"] = position;
+                        resultData["paragraphIndex"] = paragraphIndex.HasValue ? paragraphIndex.Value : 0;
                         resultData["trailingParagraphAdded"] = trailingParagraphAdded;
                         resultData["warnings"] = warnings;
                         resultData["table"] = finalSummary;
@@ -252,6 +262,9 @@ namespace Office.WordTools
 
         private OperationResult HandleTablesList(Word.Application application, JObject arguments)
         {
+            WordArguments args = new WordArguments(arguments);
+            bool includeCellParagraphs = args.GetOptionalBool("includeCellParagraphs", false);
+
             return RunReadTool(
                 application,
                 delegate(Word.Document document)
@@ -267,6 +280,7 @@ namespace Office.WordTools
                             Word.Table table = null;
                             Word.Rows rows = null;
                             Word.Columns columns = null;
+                            Word.Range tableRange = null;
                             try
                             {
                                 table = tables[index];
@@ -296,7 +310,18 @@ namespace Office.WordTools
                                         ComHelper.Release(cellRange, cell);
                                     }
                                 }
-                                items.Add(new JObject
+
+                                // Range.End 是开区间，表格末尾段落必须用 End - 1 定位，
+                                // 否则会落到表格后的下一个段落。
+                                tableRange = table.Range;
+                                int startPosition = tableRange.Start;
+                                int endPosition = tableRange.End;
+                                int startParagraph = WordComUtil.FindParagraphIndexAt(
+                                    document, startPosition);
+                                int endParagraph = WordComUtil.FindParagraphIndexAt(
+                                    document, Math.Max(startPosition, endPosition - 1));
+
+                                JObject item = new JObject
                                 {
                                     { "index", index },
                                     { "rows", rowCount },
@@ -304,17 +329,34 @@ namespace Office.WordTools
                                     { "nestingLevel", table.NestingLevel },
                                     { "uniform", table.Uniform },
                                     { "style", WordComUtil.ReadTableStyleName(table) },
+                                    { "startPosition", startPosition },
+                                    { "endPosition", endPosition },
+                                    { "startParagraph", startParagraph },
+                                    { "endParagraph", endParagraph },
                                     { "firstRowPreview", firstRow }
-                                });
+                                };
+                                if (includeCellParagraphs)
+                                {
+                                    item["cellParagraphs"] = BuildCellParagraphMatrix(
+                                        document, table, rowCount, columnCount);
+                                }
+                                items.Add(item);
                             }
                             finally
                             {
-                                ComHelper.Release(columns, rows, table);
+                                ComHelper.Release(tableRange, columns, rows, table);
                             }
                         }
                         JObject data = new JObject();
                         data["items"] = items;
                         data["total"] = count;
+                        data["includeCellParagraphs"] = includeCellParagraphs;
+                        if (includeCellParagraphs)
+                        {
+                            data["cellParagraphsNote"] =
+                                "cellParagraphs 为 rows×columns 矩阵，元素 {paragraphStart, paragraphEnd} 是 1 基闭区间；" +
+                                "字符串 [合并] 表示该坐标被合并区域覆盖，无法单独定位段落。";
+                        }
                         data["limitation"] =
                             "只枚举 doc.Tables（主文档正文）。页眉页脚、文本框内的表格不在该集合，需在 Word 内单独查看。";
                         return ReadSucceed("共 " + count + " 个正文表格。", data, "Word:Tables");
@@ -369,7 +411,9 @@ namespace Office.WordTools
                         }
 
                         JArray matrix = new JArray();
-                        int unreadable = 0;
+                        int mergedCount = 0;
+                        // 合并区域反查只在首次 table.Cell 失败时构建一次，正常路径不做额外扫描。
+                        Dictionary<long, MergedCellOrigin> mergedCoverage = null;
                         for (int row = firstRow; row <= lastRow; row++)
                         {
                             JArray rowValues = new JArray();
@@ -383,10 +427,49 @@ namespace Office.WordTools
                                     cellRange = cell.Range;
                                     rowValues.Add(WordComUtil.CleanCellText(cellRange.Text));
                                 }
-                                catch
+                                catch (Exception ex)
                                 {
-                                    unreadable++;
-                                    rowValues.Add(JValue.CreateNull());
+                                    if (mergedCoverage == null)
+                                    {
+                                        mergedCoverage = BuildMergedCellCoverage(
+                                            table, rowCount, columnCount);
+                                    }
+                                    MergedCellOrigin origin;
+                                    if (TryGetMergedCellOrigin(mergedCoverage, row, column, out origin))
+                                    {
+                                        mergedCount++;
+                                        JObject mergedValue = new JObject();
+                                        mergedValue["merged"] = true;
+                                        mergedValue["originRow"] = origin.RowIndex;
+                                        mergedValue["originCol"] = origin.ColumnIndex;
+                                        mergedValue["text"] = origin.Text;
+                                        mergedValue["reason"] = "合并区域";
+                                        rowValues.Add(mergedValue);
+                                    }
+                                    else if (IsMissingCellComError(ex))
+                                    {
+                                        // 索引不可寻址：范围已校验通过，通常是合并区域或表格结构异常。
+                                        // 返回结构化占位而不是裸 null，调用方仍能看出原因。
+                                        mergedCount++;
+                                        JObject missingValue = new JObject();
+                                        missingValue["merged"] = true;
+                                        missingValue["originRow"] = JValue.CreateNull();
+                                        missingValue["originCol"] = JValue.CreateNull();
+                                        missingValue["text"] = JValue.CreateNull();
+                                        missingValue["reason"] =
+                                            "单元格索引不可寻址（合并区域或表格结构异常），未能定位左上角";
+                                        rowValues.Add(missingValue);
+                                    }
+                                    else
+                                    {
+                                        // 非合并类 COM 错误不能静默丢弃，整次读取失败。
+                                        throw new OfficeComException(
+                                            OfficeErrorCode.INTERNAL_ERROR,
+                                            "读取表格 " + tableIndex + " 第 " + row + " 行第 " + column +
+                                            " 列失败（不属于可识别的合并区域错误），已中止整次读取以免静默丢数据：" +
+                                            OfficeErrorMapper.DescribeException(ex, OfficeApp.Word),
+                                            ex);
+                                    }
                                 }
                                 finally
                                 {
@@ -396,6 +479,7 @@ namespace Office.WordTools
                             matrix.Add(rowValues);
                         }
 
+                        bool uniform = table.Uniform;
                         JObject data = new JObject();
                         data["tableIndex"] = tableIndex;
                         data["totalRows"] = rowCount;
@@ -405,10 +489,14 @@ namespace Office.WordTools
                         data["startColumn"] = firstColumn;
                         data["endColumn"] = lastColumn;
                         data["rows"] = matrix;
-                        data["uniform"] = table.Uniform;
-                        data["unreadableCellCount"] = unreadable;
-                        data["mergedCellsSuspected"] = unreadable > 0 || !table.Uniform;
-                        data["note"] = "单元格值已剥离 Word 单元格结束标记 \\r\\a；null 表示该索引处单元格不存在（通常是合并区域）。";
+                        data["uniform"] = uniform;
+                        data["mergedCellCount"] = mergedCount;
+                        data["unreadableCellCount"] = 0;
+                        data["mergedCellsSuspected"] = mergedCount > 0 || !uniform;
+                        data["note"] =
+                            "单元格值已剥离 Word 单元格结束标记 \\r\\a；合并区域坐标返回结构化对象 " +
+                            "{merged:true, originRow, originCol, text, reason}，text 为合并区域左上角的实际值；" +
+                            "其他 COM 错误会使整次读取失败，不再以 null 静默占位。";
                         return ReadSucceed(
                             "已读取表格 " + tableIndex + " 的 " + (lastRow - firstRow + 1) + "×" +
                             (lastColumn - firstColumn + 1) + " 单元格。",
@@ -436,6 +524,16 @@ namespace Office.WordTools
             }
             string text = args.GetOptionalString("text", string.Empty);
             JObject format = args.GetOptionalObject("format");
+            bool repairOnly = args.GetOptionalBool("repairOnly", false);
+            string expectedText = args.Has("expectedText")
+                ? args.GetOptionalString("expectedText", string.Empty)
+                : null;
+            if (repairOnly && format != null)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "repairOnly=true 只恢复文本，不能同时提供 format；请先修复文本，再单独调用本工具设置格式。");
+            }
             string formatError;
             ValidateCellFormatArguments(format, out formatError);
             if (formatError != null)
@@ -461,19 +559,100 @@ namespace Office.WordTools
                     {
                         table = WordComUtil.GetTable(document, tableIndex);
                         WordComUtil.ValidateCellIndex(table, row, column);
-                        cell = WordComUtil.GetCell(table, row, column);
+                        try
+                        {
+                            cell = WordComUtil.GetCell(table, row, column);
+                        }
+                        catch (Exception ex)
+                        {
+                            // 请求坐标可能被合并区域覆盖，Word 抛“集合成员不存在”；
+                            // 反查 origin 后给出明确提示，而不是笼统的“可能含合并单元格”。
+                            MergedCellOrigin mergedOrigin = FindMergedCellOrigin(table, row, column);
+                            if (mergedOrigin == null)
+                            {
+                                throw;
+                            }
+                            JObject mergedData = new JObject();
+                            mergedData["tableIndex"] = tableIndex;
+                            mergedData["mergedRegion"] = true;
+                            mergedData["requestedRow"] = row;
+                            mergedData["requestedCol"] = column;
+                            mergedData["originRow"] = mergedOrigin.RowIndex;
+                            mergedData["originCol"] = mergedOrigin.ColumnIndex;
+                            mergedData["table"] = WordComUtil.TableSummary(table);
+                            return WordWriteResult.Fail(
+                                OfficeErrorCode.INVALID_PARAMS,
+                                "请求坐标 (" + row + "," + column + ") 落在合并区域内，左上角为 (" +
+                                mergedOrigin.RowIndex + "," + mergedOrigin.ColumnIndex +
+                                ")。写入会影响整个合并区域，已取消写入。请改用 originRow/originCol 作为 row/col，" +
+                                "或设置 repairOnly=true 仅恢复首格文本。",
+                                mergedData,
+                                false);
+                        }
+                        int actualRow = cell.RowIndex;
+                        int actualColumn = cell.ColumnIndex;
+                        if (actualRow != row || actualColumn != column)
+                        {
+                            JObject mergedData = new JObject();
+                            mergedData["tableIndex"] = tableIndex;
+                            mergedData["mergedRegion"] = true;
+                            mergedData["requestedRow"] = row;
+                            mergedData["requestedCol"] = column;
+                            mergedData["originRow"] = actualRow;
+                            mergedData["originCol"] = actualColumn;
+                            mergedData["table"] = WordComUtil.TableSummary(table);
+                            return WordWriteResult.Fail(
+                                OfficeErrorCode.INVALID_PARAMS,
+                                "请求坐标 (" + row + "," + column + ") 解析到合并区域的左上角 (" +
+                                actualRow + "," + actualColumn + ")。写入会影响整个合并区域，已取消写入。" +
+                                "请改用 originRow/originCol 作为 row/col，或设置 repairOnly=true 仅恢复首格文本。",
+                                mergedData,
+                                false);
+                        }
+
                         cellRange = cell.Range;
                         string beforeText = WordComUtil.CleanCellText(cellRange.Text);
+                        if (expectedText != null)
+                        {
+                            // expectedText 是写入前的安全检查：不匹配就不写，避免恢复错单元格。
+                            bool expectedMatched = string.Equals(
+                                WordFormatUtil.NormalizeForCompare(beforeText),
+                                WordFormatUtil.NormalizeForCompare(
+                                    WordFormatUtil.NormalizeForWord(expectedText)),
+                                StringComparison.Ordinal);
+                            if (!expectedMatched)
+                            {
+                                JObject mismatchData = new JObject();
+                                mismatchData["tableIndex"] = tableIndex;
+                                mismatchData["row"] = row;
+                                mismatchData["col"] = column;
+                                mismatchData["expectedText"] = expectedText;
+                                mismatchData["actualText"] = beforeText;
+                                mismatchData["expectedTextMatched"] = false;
+                                mismatchData["table"] = WordComUtil.TableSummary(table);
+                                return WordWriteResult.Fail(
+                                    OfficeErrorCode.INVALID_PARAMS,
+                                    "expectedText 不匹配：期望「" +
+                                    WordComUtil.NormalizePreview(expectedText, 80) + "」，当前「" +
+                                    WordComUtil.NormalizePreview(beforeText, 80) +
+                                    "」。已取消写入；如确需覆盖，请省略 expectedText 或修正期望值。",
+                                    mismatchData,
+                                    false);
+                            }
+                        }
+
+                        bool uniformBefore = table.Uniform;
                         font = cellRange.Font;
                         JObject beforeFormat = WordFormatUtil.CaptureFont(font);
                         cellRange.Text = WordFormatUtil.NormalizeForWord(text);
                         JArray formatVerification = new JArray();
-                        if (format != null)
+                        if (format != null && !repairOnly)
                         {
                             ApplyCellFormat(cellRange, format, formatVerification);
                         }
                         string afterText = WordComUtil.CleanCellText(cellRange.Text);
                         JObject afterFormat = WordFormatUtil.CaptureFont(font);
+                        bool uniformAfter = table.Uniform;
                         bool textMatched = string.Equals(
                             WordFormatUtil.NormalizeForCompare(afterText),
                             WordFormatUtil.NormalizeForCompare(WordFormatUtil.NormalizeForWord(text)),
@@ -490,6 +669,20 @@ namespace Office.WordTools
                         data["textMatched"] = textMatched;
                         data["formatVerification"] = formatVerification;
                         data["formatMatched"] = formatMatched;
+                        data["repairOnly"] = repairOnly;
+                        data["uniformBefore"] = uniformBefore;
+                        data["uniformAfter"] = uniformAfter;
+                        data["mergeStructurePreserved"] = uniformBefore == uniformAfter;
+                        data["mergeStructureRepaired"] = false;
+                        data["mergeStructureNote"] =
+                            "word_table_set_cell 只能替换文本，不能解除或重建合并；mergeStructureRepaired 恒为 false。" +
+                            "table.Uniform=false 表示文档中仍存在合并结构，修复文本后如需解除合并请在 Word 中手动处理。" +
+                            "合并表格不要使用 word_table_set_row 整行写入。";
+                        if (expectedText != null)
+                        {
+                            data["expectedText"] = expectedText;
+                            data["expectedTextMatched"] = true;
+                        }
                         data["table"] = WordComUtil.TableSummary(table);
 
                         if (!textMatched)
@@ -1486,7 +1679,8 @@ namespace Office.WordTools
         private static WordWriteTarget SelectTableInsertionTarget(
             Word.Application application,
             Word.Document document,
-            string position)
+            string position,
+            int? paragraphIndex)
         {
             if (position == "start")
             {
@@ -1496,6 +1690,15 @@ namespace Office.WordTools
             {
                 int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
                 return new WordWriteTarget(end, end, "文档末尾", "Word:Table", false, true);
+            }
+            if (position == "paragraph")
+            {
+                WordComUtil.ValidateParagraphIndex(document, paragraphIndex.Value);
+                return WordWriteTargets.Paragraph(
+                    document,
+                    paragraphIndex.Value,
+                    "Word:Paragraph:" + paragraphIndex.Value,
+                    true);
             }
             Word.Selection selection = null;
             Word.Range range = null;
@@ -1884,6 +2087,271 @@ namespace Office.WordTools
         private static double? ReadNullableDouble(WordArguments args, string name)
         {
             return args.GetOptionalDouble(name);
+        }
+
+        /// <summary>
+        /// 构建 rows×columns 的单元格段落区间矩阵（仅在 includeCellParagraphs=true 时调用）。
+        /// 每个单元格的元素为 {paragraphStart, paragraphEnd}（1 基闭区间）；
+        /// 合并区域坐标无法单独定位，返回字符串 "[合并]"。
+        /// </summary>
+        private static JArray BuildCellParagraphMatrix(
+            Word.Document document,
+            Word.Table table,
+            int rowCount,
+            int columnCount)
+        {
+            JArray matrix = new JArray();
+            for (int row = 1; row <= rowCount; row++)
+            {
+                JArray rowItems = new JArray();
+                for (int column = 1; column <= columnCount; column++)
+                {
+                    Word.Cell cell = null;
+                    Word.Range cellRange = null;
+                    try
+                    {
+                        cell = table.Cell(row, column);
+                        cellRange = cell.Range;
+                        int cellStart = cellRange.Start;
+                        // Range.End 是开区间，单元格末段用 End - 1 定位。
+                        int cellEnd = Math.Max(cellStart, cellRange.End - 1);
+                        JObject paragraphRange = new JObject();
+                        paragraphRange["paragraphStart"] =
+                            WordComUtil.FindParagraphIndexAt(document, cellStart);
+                        paragraphRange["paragraphEnd"] =
+                            WordComUtil.FindParagraphIndexAt(document, cellEnd);
+                        rowItems.Add(paragraphRange);
+                    }
+                    catch
+                    {
+                        rowItems.Add("[合并]");
+                    }
+                    finally
+                    {
+                        ComHelper.Release(cellRange, cell);
+                    }
+                }
+                matrix.Add(rowItems);
+            }
+            return matrix;
+        }
+
+        /// <summary>合并区域左上角单元格快照（坐标 + 实际文本），只在异常路径读取。</summary>
+        private sealed class MergedCellOrigin
+        {
+            public int RowIndex { get; set; }
+
+            public int ColumnIndex { get; set; }
+
+            public string Text { get; set; }
+        }
+
+        private static long MakeCellKey(int row, int column)
+        {
+            return ((long)row << 32) | (uint)column;
+        }
+
+        /// <summary>
+        /// 从 table.Range.Cells 反推被合并区域覆盖的坐标 → 左上角单元格映射。
+        /// Word 中每个合并区域只保留一个 Cell 对象，RowIndex/ColumnIndex 为左上角；
+        /// 合并区域是矩形，按“行优先扫描 + 已覆盖网格”可唯一重建每个 Cell 的跨度：
+        /// 横向宽度延伸到遇到本行新原点或已被上方合并区域覆盖的列为止，
+        /// 纵向高度延伸到下方首次出现落在该列区间内的新原点为止。
+        /// 扫描只在 table.Cell 抛错的异常路径执行一次。
+        /// </summary>
+        private static Dictionary<long, MergedCellOrigin> BuildMergedCellCoverage(
+            Word.Table table,
+            int rowCount,
+            int columnCount)
+        {
+            Dictionary<long, MergedCellOrigin> coverage =
+                new Dictionary<long, MergedCellOrigin>();
+            if (table == null || rowCount <= 0 || columnCount <= 0)
+            {
+                return coverage;
+            }
+
+            Dictionary<long, MergedCellOrigin> origins =
+                new Dictionary<long, MergedCellOrigin>();
+            Word.Range tableRange = null;
+            Word.Cells cells = null;
+            try
+            {
+                tableRange = table.Range;
+                cells = tableRange.Cells;
+                int cellCount = cells == null ? 0 : cells.Count;
+                int tableNestingLevel = table.NestingLevel;
+                for (int index = 1; index <= cellCount; index++)
+                {
+                    Word.Cell cell = null;
+                    Word.Range cellRange = null;
+                    try
+                    {
+                        cell = cells[index];
+                        // 嵌套表格的 Cell 也出现在外层 Range.Cells 中，按层级过滤。
+                        if (cell.NestingLevel != tableNestingLevel)
+                        {
+                            continue;
+                        }
+                        MergedCellOrigin origin = new MergedCellOrigin();
+                        origin.RowIndex = cell.RowIndex;
+                        origin.ColumnIndex = cell.ColumnIndex;
+                        cellRange = cell.Range;
+                        origin.Text = WordComUtil.CleanCellText(cellRange.Text);
+                        long originKey = MakeCellKey(origin.RowIndex, origin.ColumnIndex);
+                        if (!origins.ContainsKey(originKey))
+                        {
+                            origins.Add(originKey, origin);
+                        }
+                    }
+                    finally
+                    {
+                        ComHelper.Release(cellRange, cell);
+                    }
+                }
+            }
+            finally
+            {
+                ComHelper.Release(cells, tableRange);
+            }
+
+            bool[,] covered = new bool[rowCount + 1, columnCount + 1];
+            for (int row = 1; row <= rowCount; row++)
+            {
+                for (int column = 1; column <= columnCount; column++)
+                {
+                    if (covered[row, column])
+                    {
+                        continue;
+                    }
+                    MergedCellOrigin origin;
+                    if (!origins.TryGetValue(MakeCellKey(row, column), out origin))
+                    {
+                        // 结构异常（该位置既未被覆盖也不是任何 Cell 的左上角）。
+                        // 保持未覆盖，异常路径最终走“无法定位左上角”的结构化占位。
+                        continue;
+                    }
+
+                    int horizontalEnd = column;
+                    for (int nextColumn = column + 1; nextColumn <= columnCount; nextColumn++)
+                    {
+                        if (covered[row, nextColumn])
+                        {
+                            break;
+                        }
+                        if (origins.ContainsKey(MakeCellKey(row, nextColumn)))
+                        {
+                            break;
+                        }
+                        horizontalEnd = nextColumn;
+                    }
+
+                    int verticalEnd = rowCount;
+                    for (int nextRow = row + 1; nextRow <= rowCount; nextRow++)
+                    {
+                        bool nextOriginInSpan = false;
+                        for (int nextColumn = column; nextColumn <= horizontalEnd; nextColumn++)
+                        {
+                            if (origins.ContainsKey(MakeCellKey(nextRow, nextColumn)))
+                            {
+                                nextOriginInSpan = true;
+                                break;
+                            }
+                        }
+                        if (nextOriginInSpan)
+                        {
+                            verticalEnd = nextRow - 1;
+                            break;
+                        }
+                    }
+
+                    for (int coveredRow = row; coveredRow <= verticalEnd; coveredRow++)
+                    {
+                        for (int coveredColumn = column;
+                             coveredColumn <= horizontalEnd;
+                             coveredColumn++)
+                        {
+                            covered[coveredRow, coveredColumn] = true;
+                            if (coveredRow == row && coveredColumn == column)
+                            {
+                                continue;
+                            }
+                            long key = MakeCellKey(coveredRow, coveredColumn);
+                            if (!coverage.ContainsKey(key))
+                            {
+                                coverage.Add(key, origin);
+                            }
+                        }
+                    }
+                }
+            }
+            return coverage;
+        }
+
+        /// <summary>查询被合并区域覆盖的坐标对应的左上角单元格。</summary>
+        private static bool TryGetMergedCellOrigin(
+            Dictionary<long, MergedCellOrigin> coverage,
+            int row,
+            int column,
+            out MergedCellOrigin origin)
+        {
+            origin = null;
+            if (coverage == null)
+            {
+                return false;
+            }
+            MergedCellOrigin found;
+            if (coverage.TryGetValue(MakeCellKey(row, column), out found))
+            {
+                origin = found;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>写入路径：异常时按合并区域反查 origin；返回 null 表示不是可识别的合并区域。</summary>
+        private static MergedCellOrigin FindMergedCellOrigin(
+            Word.Table table,
+            int row,
+            int column)
+        {
+            if (table == null)
+            {
+                return null;
+            }
+            Word.Rows rows = null;
+            Word.Columns columns = null;
+            int rowCount;
+            int columnCount;
+            try
+            {
+                rows = table.Rows;
+                columns = table.Columns;
+                rowCount = rows == null ? 0 : rows.Count;
+                columnCount = columns == null ? 0 : columns.Count;
+            }
+            finally
+            {
+                ComHelper.Release(columns, rows);
+            }
+
+            Dictionary<long, MergedCellOrigin> coverage =
+                BuildMergedCellCoverage(table, rowCount, columnCount);
+            MergedCellOrigin origin;
+            if (TryGetMergedCellOrigin(coverage, row, column, out origin))
+            {
+                return origin;
+            }
+            return null;
+        }
+
+        /// <summary>Word 的“集合成员不存在”（5941）是合并区域/索引不可寻址的典型错误。</summary>
+        private static bool IsMissingCellComError(Exception exception)
+        {
+            System.Runtime.InteropServices.COMException comException =
+                exception as System.Runtime.InteropServices.COMException;
+            return comException != null &&
+                   comException.HResult == OfficeErrorMapper.WordCollectionMemberNotFound;
         }
     }
 }

@@ -283,9 +283,6 @@ namespace AutoOfficeMCP.Transport
             health["sseSessions"] = _sseSessions.Count;
             health["requests"] = RequestCount;
             health["errors"] = ErrorCount;
-            health["mainSession"] = MainStaSession.Instance.IsStarted;
-            health["mainQueued"] = MainStaSession.Instance.QueuedCount;
-            health["mainProcessed"] = MainStaSession.Instance.ProcessedCount;
             health["workspace"] = WorkspacePathResolver.WorkspaceRoot;
             JArray routeList = new JArray();
             foreach (ToolRoute route in ToolRouteCatalog.Routes)
@@ -298,7 +295,73 @@ namespace AutoOfficeMCP.Transport
                 routeList.Add(routeItem);
             }
             health["routes"] = routeList;
-            health["parallel"] = ParallelDispatcher.Instance.GetStatus();
+
+            // 统一执行模型：这里反映 ParallelDispatcher 的并发槽位/队列/活动作业，
+            // 不是常驻 worker 进程池；worker 每个作业新建并在文档关闭后退出。
+            JObject parallelStatus = ParallelDispatcher.Instance.GetStatus();
+            health["parallel"] = parallelStatus;
+
+            JArray activeJobs = parallelStatus["activeJobs"] as JArray ?? new JArray();
+            JArray activeWorkerProcesses = new JArray();
+            HashSet<int> activeProcessIds = new HashSet<int>();
+            int runningJobs = 0;
+            int closingJobs = 0;
+            int exitedJobs = 0;
+            foreach (JToken token in activeJobs)
+            {
+                JObject job = token as JObject;
+                if (job == null)
+                {
+                    continue;
+                }
+                string jobStatus = job.Value<string>("status") ?? string.Empty;
+                if (string.Equals(jobStatus, "running", StringComparison.Ordinal))
+                {
+                    runningJobs++;
+                }
+                else if (string.Equals(jobStatus, "closing", StringComparison.Ordinal))
+                {
+                    closingJobs++;
+                }
+                else if (string.Equals(jobStatus, "exited", StringComparison.Ordinal))
+                {
+                    exitedJobs++;
+                }
+
+                int processId = job.Value<int?>("processId") ?? 0;
+                if (processId > 0 && !string.Equals(jobStatus, "exited", StringComparison.Ordinal))
+                {
+                    activeProcessIds.Add(processId);
+                    JObject worker = new JObject();
+                    worker["workerId"] = job.Value<string>("workerId") ?? string.Empty;
+                    worker["processId"] = processId;
+                    worker["documentPath"] = job.Value<string>("documentPath") ?? string.Empty;
+                    worker["currentTool"] = job.Value<string>("currentTool") ?? string.Empty;
+                    worker["status"] = jobStatus;
+                    worker["savePolicy"] = job.Value<string>("savePolicy") ?? string.Empty;
+                    activeWorkerProcesses.Add(worker);
+                }
+            }
+
+            JObject concurrency = new JObject();
+            concurrency["mode"] = parallelStatus.Value<string>("concurrencyMode") ?? string.Empty;
+            concurrency["pendingCount"] = parallelStatus.Value<int?>("pendingCount") ?? 0;
+            concurrency["queueDepth"] = parallelStatus.Value<int?>("queueDepth") ?? 0;
+            concurrency["runningCount"] = parallelStatus.Value<int?>("runningCount") ?? 0;
+            concurrency["slots"] = parallelStatus["limits"] == null
+                ? new JObject()
+                : parallelStatus["limits"].DeepClone();
+            health["concurrency"] = concurrency;
+            health["activeJobCount"] = activeJobs.Count;
+            health["runningJobCount"] = runningJobs;
+            health["closingJobCount"] = closingJobs;
+            health["exitedJobCount"] = exitedJobs;
+            health["activeWorkerProcessCount"] = activeProcessIds.Count;
+            health["activeWorkerProcesses"] = activeWorkerProcesses;
+            health["note"] = "不是常驻 worker 进程池：concurrency.slots 是调度器并发槽位，" +
+                             "worker 进程按作业创建并在文档关闭、作业结束后退出；" +
+                             "status=exited 的活动作业保留 30 秒 tombstone。";
+
             await WriteJsonAsync(response, 200, health, null).ConfigureAwait(false);
         }
 
@@ -662,19 +725,55 @@ namespace AutoOfficeMCP.Transport
             }
 
             FileInfo fileInfo = new FileInfo(fullPath);
+            string snapshotValue = GetQueryValue(request, "snapshot");
+            bool snapshotRequested = string.Equals(snapshotValue, "true", StringComparison.OrdinalIgnoreCase)
+                                     || string.Equals(snapshotValue, "1", StringComparison.Ordinal);
+            string tempPath = null;
+            FileStream input = null;
+            try
+            {
+                if (snapshotRequested)
+                {
+                    // 先复制到临时文件再下载：worker 仍持有源文件时也能拿到调用瞬间的快照。
+                    tempPath = Path.Combine(
+                        Path.GetTempPath(),
+                        "AutoOfficeMCP-download-" + Guid.NewGuid().ToString("N") + Path.GetExtension(fullPath));
+                    CopyWithRetry(fullPath, tempPath);
+                    input = OpenWithRetry(tempPath, FileShare.ReadWrite | FileShare.Delete);
+                }
+                else
+                {
+                    input = OpenWithRetry(fullPath, FileShare.ReadWrite | FileShare.Delete);
+                }
+            }
+            catch (IOException)
+            {
+                DeleteDownloadTempFile(tempPath);
+                await WriteJsonAsync(response, 423,
+                    ErrorObject("FILE_LOCKED",
+                        snapshotRequested
+                            ? "文件正被 Word/Excel 占用，无法生成快照；请等待 worker 作业结束或关闭文档后重试。"
+                            : "文件正被 Word/Excel 占用，请等待 worker 作业结束或关闭文档后重试。"),
+                    null).ConfigureAwait(false);
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                DeleteDownloadTempFile(tempPath);
+                await WriteJsonAsync(response, 423,
+                    ErrorObject("FILE_LOCKED", "文件不可读（权限或占用），请检查后重试。"),
+                    null).ConfigureAwait(false);
+                return;
+            }
+
+            // 文件已成功打开后再写响应头，避免失败时残留 200 状态。
             response.StatusCode = 200;
             response.ContentType = GetContentType(fullPath);
-            response.ContentLength64 = fileInfo.Length;
+            response.ContentLength64 = input.Length;
             response.Headers["Content-Disposition"] =
                 "attachment; filename*=UTF-8''" + Uri.EscapeDataString(fileInfo.Name);
 
-            using (FileStream input = new FileStream(
-                       fullPath,
-                       FileMode.Open,
-                       FileAccess.Read,
-                       FileShare.Read,
-                       81920,
-                       true))
+            try
             {
                 byte[] buffer = new byte[81920];
                 int read;
@@ -683,6 +782,96 @@ namespace AutoOfficeMCP.Transport
                     await response.OutputStream.WriteAsync(buffer, 0, read).ConfigureAwait(false);
                 }
                 await response.OutputStream.FlushAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                input.Dispose();
+                DeleteDownloadTempFile(tempPath);
+            }
+        }
+
+        /// <summary>
+        /// 以宽松共享模式（读写/删除）打开下载源文件；文件被 Office 进程占用时最多尝试 3 次、每次间隔 200 ms。
+        /// 仍失败时抛出 IOException / UnauthorizedAccessException，由下载端点转换为 HTTP 423 + FILE_LOCKED。
+        /// </summary>
+        private static FileStream OpenWithRetry(string path, FileShare share)
+        {
+            const int maxAttempts = 3;
+            const int retryDelayMilliseconds = 200;
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                try
+                {
+                    return new FileStream(path, FileMode.Open, FileAccess.Read, share, 81920, true);
+                }
+                catch (IOException)
+                {
+                    if (attempt == maxAttempts)
+                    {
+                        throw;
+                    }
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    if (attempt == maxAttempts)
+                    {
+                        throw;
+                    }
+                }
+                Thread.Sleep(retryDelayMilliseconds);
+            }
+            throw new IOException("无法打开文件：" + path);
+        }
+
+        /// <summary>
+        /// 为 ?snapshot=true 下载生成临时副本；源文件被占用时最多尝试 3 次、每次间隔 200 ms。
+        /// 仍失败时抛出 IOException / UnauthorizedAccessException，由下载端点转换为 HTTP 423。
+        /// </summary>
+        private static void CopyWithRetry(string sourcePath, string destinationPath)
+        {
+            const int maxAttempts = 3;
+            const int retryDelayMilliseconds = 200;
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                try
+                {
+                    File.Copy(sourcePath, destinationPath, true);
+                    return;
+                }
+                catch (IOException)
+                {
+                    if (attempt == maxAttempts)
+                    {
+                        throw;
+                    }
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    if (attempt == maxAttempts)
+                    {
+                        throw;
+                    }
+                }
+                Thread.Sleep(retryDelayMilliseconds);
+            }
+        }
+
+        /// <summary>删除下载临时文件；路径为空或删除失败时静默忽略，避免影响响应收尾。</summary>
+        private static void DeleteDownloadTempFile(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
             }
         }
 

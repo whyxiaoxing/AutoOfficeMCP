@@ -1,11 +1,11 @@
 {
   "id": "excel_range_profile",
   "name": "excel_range_profile",
-  "description": "范围画像：识别表头、逐列统计 numeric/date/text/empty 数量与公式数，并返回默认 30 行 × 8 列采样数据。range 省略时使用当前 UsedRange。示例：range=\"Data!A1:F200\", maxRows=30, maxColumns=8。",
   "appType": "excel",
   "category": "analysis",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": false, "description": "画像区域；省略使用 UsedRange。" },
     { "name": "maxRows", "type": "integer", "required": false, "description": "采样行数，默认 30，最大 100。" },
     { "name": "maxColumns", "type": "integer", "required": false, "description": "采样列数，默认 8，最大 26。" }

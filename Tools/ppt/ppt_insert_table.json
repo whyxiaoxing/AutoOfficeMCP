@@ -1,15 +1,15 @@
 {
   "id": "ppt_insert_table",
   "name": "ppt_insert_table",
-  "description": "在指定幻灯片上插入表格并可写入二维数组数据。data 的每一行对应表格一行，超出 rows/cols 的部分会被截断。示例：ppt_insert_table {\"rows\":2,\"cols\":2,\"data\":[[\"区域\",\"销售额\"],[\"华东\",\"1200\"]]}。",
   "appType": "ppt",
   "category": "内容操作",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "rows", "type": "integer", "required": true, "description": "表格行数，必须大于 0。" },
     { "name": "cols", "type": "integer", "required": true, "description": "表格列数，必须大于 0。" },
     { "name": "data", "type": "array", "required": false, "description": "二维数组；每行是数组，单元格值会转成文本。" },
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "目标页：-1/省略=当前页，0=第一页，1..N=1 基索引。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
     { "name": "x", "type": "number", "required": false, "description": "表格左上角 X 坐标，默认 50。" },
     { "name": "y", "type": "number", "required": false, "description": "表格左上角 Y 坐标，默认 150。" },
     { "name": "width", "type": "number", "required": false, "description": "表格宽度，默认 600。" },

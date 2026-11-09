@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using Word = Microsoft.Office.Interop.Word;
@@ -151,11 +153,31 @@ namespace Office.WordTools
                                 range = paragraph.Range;
                                 font = range.Font;
                                 string text = WordComUtil.CleanParagraphText(range.Text);
+                                string rawText = WordComUtil.Truncate(text, 200);
+                                int inlineShapeCount;
+                                string textWithoutInlineShapes =
+                                    WordComUtil.CleanParagraphTextWithoutInlineShapes(
+                                        paragraph, out inlineShapeCount);
+                                int tableIndex;
+                                int row;
+                                int col;
+                                bool inTable = WordComUtil.IsParagraphInTable(
+                                    paragraph, out tableIndex, out row, out col);
                                 items.Add(new JObject
                                 {
                                     { "index", index },
                                     { "summary", WordComUtil.NormalizePreview(text, 60) },
+                                    { "rawText", rawText },
+                                    { "rawSummary", WordComUtil.Truncate(rawText, 60) },
                                     { "length", text.Length },
+                                    { "whitespaceCollapsed", true },
+                                    { "inlineShapeCount", inlineShapeCount },
+                                    { "hasInlineImages", inlineShapeCount > 0 },
+                                    { "textWithoutInlineShapes", textWithoutInlineShapes },
+                                    { "inTable", inTable },
+                                    { "tableIndex", tableIndex },
+                                    { "row", row },
+                                    { "col", col },
                                     { "style", WordComUtil.ReadStyleName(range) },
                                     { "fontSize", WordFormatUtil.IsUndefined(font.Size)
                                         ? JValue.CreateNull()
@@ -209,8 +231,32 @@ namespace Office.WordTools
                         listFormat = range.ListFormat;
                         JObject info = new JObject();
                         info["index"] = paragraphIndex;
+                        // text 保持 COM 原始文本（可能含内联图片对象字符）；可替换文本见 textWithoutInlineShapes。
                         info["text"] = WordComUtil.CleanParagraphText(range.Text);
-                        info["style"] = WordComUtil.ReadStyleName(range);
+                        int inlineShapeCount;
+                        info["textWithoutInlineShapes"] =
+                            WordComUtil.CleanParagraphTextWithoutInlineShapes(
+                                paragraph, out inlineShapeCount);
+                        info["inlineShapeCount"] = inlineShapeCount;
+                        info["hasInlineImages"] = inlineShapeCount > 0;
+                        int tableIndex;
+                        int row;
+                        int col;
+                        info["inTable"] = WordComUtil.IsParagraphInTable(
+                            paragraph, out tableIndex, out row, out col);
+                        info["tableIndex"] = tableIndex;
+                        info["row"] = row;
+                        info["col"] = col;
+                        string styleName;
+                        string styleReadError;
+                        StyleReadStatus styleStatus = WordComUtil.TryReadStyleName(
+                            range, out styleName, out styleReadError);
+                        info["style"] = styleStatus == StyleReadStatus.Ok ? styleName : string.Empty;
+                        if (styleStatus == StyleReadStatus.ApiError)
+                        {
+                            // 读工具遇到 COM API 失败才报错：保留 styleReadError，不伪装成空样式。
+                            info["styleReadError"] = styleReadError;
+                        }
                         info["outlineLevel"] = paragraph.OutlineLevel.ToString();
                         info["fontSize"] = WordFormatUtil.IsUndefined(font.Size)
                             ? JValue.CreateNull()
@@ -236,7 +282,27 @@ namespace Office.WordTools
                         info["listString"] = listFormat == null ? string.Empty : (listFormat.ListString ?? string.Empty);
                         info["listValue"] = listFormat == null ? 0 : listFormat.ListValue;
                         JObject data = new JObject();
+                        // 兼容旧调用方：保留 data.paragraph；同时把相同字段复制到 data 顶层。
                         data["paragraph"] = info;
+                        data["index"] = info["index"];
+                        data["text"] = info["text"];
+                        data["style"] = info["style"];
+                        data["fontName"] = info["fontName"];
+                        data["fontSize"] = info["fontSize"];
+                        data["bold"] = info["bold"];
+                        data["italic"] = info["italic"];
+                        data["alignment"] = info["alignment"];
+                        data["textWithoutInlineShapes"] = info["textWithoutInlineShapes"];
+                        data["inlineShapeCount"] = info["inlineShapeCount"];
+                        data["hasInlineImages"] = info["hasInlineImages"];
+                        data["inTable"] = info["inTable"];
+                        data["tableIndex"] = info["tableIndex"];
+                        data["row"] = info["row"];
+                        data["col"] = info["col"];
+                        if (info["styleReadError"] != null)
+                        {
+                            data["styleReadError"] = info["styleReadError"];
+                        }
                         return ReadSucceed(
                             "读取第 " + paragraphIndex + " 段信息。", data,
                             "Word:Paragraph:" + paragraphIndex);
@@ -301,6 +367,18 @@ namespace Office.WordTools
                         data["rangeStart"] = located.Start;
                         data["rangeEnd"] = located.End;
                         data["textPreview"] = located.Preview;
+                        data["anchor"] = new JObject
+                        {
+                            { "paragraphIndex", located.ParagraphIndex > 0
+                                ? new JValue(located.ParagraphIndex)
+                                : JValue.CreateNull() },
+                            { "start", located.Start },
+                            { "end", located.End },
+                            { "matchedText", WordComUtil.Truncate(
+                                WordComUtil.CleanParagraphText(foundRange.Text), 100) }
+                        };
+                        data["persistsAcrossCalls"] = false;
+                        data["selectionAvailableWithinJob"] = IsOfficeBatchExecution();
                         data["selection"] = selectionSnapshot;
                         return ReadSucceed(
                             "已选中" + located.Kind + "（第 " + located.ParagraphIndex + " 段，" +
@@ -312,6 +390,32 @@ namespace Office.WordTools
                         ComHelper.Release(selection, foundRange);
                     }
                 });
+        }
+
+        /// <summary>
+        /// 判断当前调用是否位于 office_batch 的顺序执行路径。
+        /// 单工具与 batch 都通过 OfficeSession.UseWorkerJob 注入同一套上下文，
+        /// 因此以调用栈中是否存在 ParallelStaJobRunner.ExecuteBatchCommands 作为判据；
+        /// 仅用于 word_find_and_select 的 selectionAvailableWithinJob 输出，不影响行为。
+        /// </summary>
+        private static bool IsOfficeBatchExecution()
+        {
+            StackTrace trace = new StackTrace(false);
+            for (int index = 0; index < trace.FrameCount; index++)
+            {
+                StackFrame frame = trace.GetFrame(index);
+                MethodBase method = frame == null ? null : frame.GetMethod();
+                if (method == null || method.DeclaringType == null)
+                {
+                    continue;
+                }
+                if (string.Equals(method.Name, "ExecuteBatchCommands", StringComparison.Ordinal) &&
+                    string.Equals(method.DeclaringType.Name, "ParallelStaJobRunner", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private OperationResult HandleReadSelection(Word.Application application, JObject arguments)
@@ -385,6 +489,16 @@ namespace Office.WordTools
                             document, Word.WdStatistic.wdStatisticCharactersWithSpaces);
                         data["pages"] = WordComUtil.ComputeStatistics(document, Word.WdStatistic.wdStatisticPages);
                         data["paragraphs"] = WordComUtil.ComputeStatistics(document, Word.WdStatistic.wdStatisticParagraphs);
+                        int paragraphsCollection = WordComUtil.GetParagraphCount(document);
+                        int tableCellParagraphCount;
+                        int emptyParagraphCount;
+                        CountParagraphCategories(
+                            document, tables, out tableCellParagraphCount, out emptyParagraphCount);
+                        data["paragraphsCollection"] = paragraphsCollection;
+                        data["tableCellParagraphCount"] = tableCellParagraphCount;
+                        data["emptyParagraphCount"] = emptyParagraphCount;
+                        data["note"] = "按段号批处理请用 paragraphsCollection（与 word_list_paragraphs.total 同口径）；" +
+                                       "paragraphs 是 Word 内置统计，口径可能不同。";
                         data["tables"] = tables == null ? 0 : tables.Count;
                         data["inlineShapes"] = inlineShapes == null ? 0 : inlineShapes.Count;
                         data["floatingShapes"] = shapes == null ? 0 : shapes.Count;
@@ -397,7 +511,8 @@ namespace Office.WordTools
                         data["sections"] = sections == null ? 0 : sections.Count;
                         data["imageNote"] = "imagesApprox=InlineShapes+Shapes；Shapes 可能含非图片对象，精确类型请用 word_images_list。";
                         return ReadSucceed(
-                            "文档统计：" + data["words"] + " 词，" + data["paragraphs"] + " 段，" +
+                            "文档统计：" + data["words"] + " 词，" + data["paragraphs"] + " 段（Word 内置口径），" +
+                            paragraphsCollection + " 个段落对象（paragraphsCollection），" +
                             data["tables"] + " 个表格，" + data["imagesApprox"] + " 个图片/形状对象。",
                             data, "Word:Document");
                     }
@@ -407,6 +522,92 @@ namespace Office.WordTools
                             shapes, inlineShapes, tables);
                     }
                 });
+        }
+
+        /// <summary>
+        /// 一次遍历段落集合，统计表格单元格段落数（按 document.Tables 字符区间判定）
+        /// 与正文空段数（清洗后为空或仅空白，且不在表格内）。
+        /// </summary>
+        private static void CountParagraphCategories(
+            Word.Document document,
+            Word.Tables tables,
+            out int tableCellParagraphCount,
+            out int emptyParagraphCount)
+        {
+            tableCellParagraphCount = 0;
+            emptyParagraphCount = 0;
+            if (document == null)
+            {
+                return;
+            }
+
+            List<int> tableStarts = new List<int>();
+            List<int> tableEnds = new List<int>();
+            if (tables != null)
+            {
+                int tableCount = tables.Count;
+                for (int index = 1; index <= tableCount; index++)
+                {
+                    Word.Table table = null;
+                    Word.Range tableRange = null;
+                    try
+                    {
+                        table = tables[index];
+                        tableRange = table.Range;
+                        tableStarts.Add(tableRange.Start);
+                        tableEnds.Add(tableRange.End);
+                    }
+                    finally
+                    {
+                        ComHelper.Release(tableRange, table);
+                    }
+                }
+            }
+
+            Word.Paragraphs paragraphs = null;
+            try
+            {
+                paragraphs = document.Paragraphs;
+                int total = paragraphs == null ? 0 : paragraphs.Count;
+                for (int index = 1; index <= total; index++)
+                {
+                    Word.Paragraph paragraph = null;
+                    Word.Range range = null;
+                    try
+                    {
+                        paragraph = paragraphs[index];
+                        range = paragraph.Range;
+                        int start = range.Start;
+                        bool inTable = false;
+                        for (int tableIndex = 0; tableIndex < tableStarts.Count; tableIndex++)
+                        {
+                            if (start >= tableStarts[tableIndex] && start < tableEnds[tableIndex])
+                            {
+                                inTable = true;
+                                break;
+                            }
+                        }
+                        if (inTable)
+                        {
+                            tableCellParagraphCount++;
+                            continue;
+                        }
+                        string text = WordComUtil.CleanParagraphText(range.Text);
+                        if (string.IsNullOrWhiteSpace(text))
+                        {
+                            emptyParagraphCount++;
+                        }
+                    }
+                    finally
+                    {
+                        ComHelper.Release(range, paragraph);
+                    }
+                }
+            }
+            finally
+            {
+                ComHelper.Release(paragraphs);
+            }
         }
 
         private sealed class WordLocateResult

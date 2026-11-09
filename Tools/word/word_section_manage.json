@@ -1,11 +1,22 @@
 {
   "id": "word_section_manage",
   "name": "word_section_manage",
-  "description": "分节管理。action=list：读取每节范围/页面设置/书写方向/页眉页脚是否存在；action=insert：在开头/末尾/光标/指定段插入“下一页”分节符；action=format：设置指定节或全部节的页边距、纸张、方向、垂直对齐、左右书写方向（SectionDirection 不是竖排文字）。示例：word_section_manage {\"action\":\"list\"}；插入分节符：{\"action\":\"insert\",\"position\":\"cursor\"}；横向 A4：{\"action\":\"format\",\"sectionIndex\":1,\"paperSize\":\"A4\",\"orientation\":\"landscape\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "action",
       "type": "string",
@@ -22,13 +33,19 @@
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "action=insert 时：start/end/cursor/paragraph，默认 cursor。"
+      "description": "action=insert 时：start/end/cursor/paragraph；单工具省略时默认 end，office_batch 内省略时保持 cursor。"
     },
     {
       "name": "paragraphIndex",
       "type": "integer",
       "required": false,
-      "description": "position=paragraph 时的 1 基段号。"
+      "description": "position=paragraph 时的 1 基段号；锚点位于表格/TOC/内容控件/块级 XML 内时会被拒绝或自动调整，见 autoAdjustAnchor；任何改变段落数/字符偏移的写命令后旧段号可能失效。"
+    },
+    {
+      "name": "autoAdjustAnchor",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 true：action=insert 且 position=paragraph 的锚点位于表格/TOC/内容控件/块级 XML 内时，自动向前（优先）或向后寻找最近的有效空段；响应 data.adjustedFrom/data.adjustedTo 说明调整前后段号。false 时直接返回可操作错误。"
     },
     {
       "name": "topMarginPt",

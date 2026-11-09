@@ -55,6 +55,12 @@ namespace Xlsx
 
             bool overwrite = ExcelArgumentReader.GetBool(arguments, false, "overwrite");
             bool openAfterCreate = ExcelArgumentReader.GetBool(arguments, true, "open", "openAfterCreate");
+            bool workerJob = OfficeSession.IsWorkerJob;
+            if (workerJob)
+            {
+                // toolManaged worker 不预打开工作簿；创建完成后立即关闭，openAfterCreate 强制为 false。
+                openAfterCreate = false;
+            }
             string templateRaw = ExcelArgumentReader.GetTrimmedString(arguments, "template", "templatePath");
             string templatePath = string.Empty;
             if (templateRaw.Length > 0)
@@ -113,7 +119,11 @@ namespace Xlsx
                     closedData["path"] = fullPath;
                     closedData["created"] = false;
                     closedData["opened"] = false;
-                    closedData["note"] = "文件已存在；overwrite=false 且 open=false，未打开也未修改。";
+                    closedData["saved"] = false;
+                    closedData["savePolicy"] = "none";
+                    closedData["note"] = workerJob
+                        ? "文件已存在；worker 作业内强制 openAfterCreate=false，未打开也未修改。"
+                        : "文件已存在；overwrite=false 且 open=false，未打开也未修改。";
                     ExcelUndoScope.RecordUnavailable(closedData, "未做修改。");
                     return OperationResult.Succeed(
                         "目标文件已存在，按参数未创建/打开。",
@@ -121,23 +131,42 @@ namespace Xlsx
                         Observation.Create("create_workbook", "目标文件已存在，未修改。", false));
                 }
                 Excel.Workbook opened = null;
+                bool openedByTool = false;
                 try
                 {
-                    application.Guard(delegate { opened = application.Workbooks.Open(fullPath); });
+                    application.Guard(delegate
+                    {
+                        opened = application.Workbooks.Open(fullPath);
+                        openedByTool = true;
+                    });
                     JObject openedData = BuildCreatedWorkbookData(opened, fullPath, false, true, templatePath);
+                    openedData["opened"] = false;
+                    openedData["note"] = "已打开现有工作簿核对后关闭；openAfterCreate 不表示延迟到作业结束关闭。";
                     Observation openedObservation = Observation.Create(
                         "create_workbook",
-                        "目标文件已存在，已打开现有工作簿：" + fullPath,
+                        "目标文件已存在，已打开现有工作簿并关闭：" + fullPath,
                         false);
                     openedObservation.AddTargetRef(fullPath);
                     ExcelUndoScope.RecordUnavailable(openedData, "打开现有工作簿属于只读生命周期操作，未修改内容。");
                     return OperationResult.Succeed(
-                        "目标文件已存在，已打开现有工作簿：" + fullPath,
+                        "目标文件已存在，已打开现有工作簿核对后关闭：" + fullPath,
                         openedData,
                         openedObservation);
                 }
                 finally
                 {
+                    // 工具打开的工作簿在返回前关闭，不留给 worker 收尾。
+                    if (openedByTool && opened != null)
+                    {
+                        try
+                        {
+                            opened.Close(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.Error.WriteLine("[excel_create_workbook] 关闭已打开工作簿失败：" + ex.Message);
+                        }
+                    }
                     ComHelper.Release(opened);
                 }
             }
@@ -181,41 +210,50 @@ namespace Xlsx
                     created.SaveAs(fullPath, fileFormat);
                     saved = true;
                     createdSheetNames = GetWorksheetNames(created, sheetNames, true);
-                    if (!openAfterCreate)
-                    {
-                        created.Close(false);
-                        created = null;
-                    }
+                    // P0：工具返回前关闭自己创建的工作簿，worker 只负责 Quit Application。
+                    created.Close(false);
+                    created = null;
                 });
 
                 JObject data = new JObject();
                 data["path"] = fullPath;
                 data["created"] = true;
-                data["opened"] = openAfterCreate;
+                data["opened"] = false;
+                data["saved"] = saved;
+                data["savePolicy"] = "none";
                 data["template"] = templatePath;
                 data["fileFormat"] = fileFormat;
                 data["sheets"] = new JArray(createdSheetNames == null ? sheetNames : createdSheetNames);
                 data["bytes"] = File.Exists(fullPath) ? new FileInfo(fullPath).Length : 0;
-                data["note"] = fileFormat == 6
-                    ? "CSV 保存只导出活动工作表；工作簿对象保留在内存中。"
-                    : string.Empty;
+                if (fileFormat == 6)
+                {
+                    data["note"] = workerJob
+                        ? "CSV 保存只导出第一张工作表；worker 作业内创建后已立即关闭工作簿，保存结果见 saved/bytes。"
+                        : "CSV 保存只导出第一张工作表；创建后已立即关闭工作簿。";
+                }
+                else
+                {
+                    data["note"] = workerJob
+                        ? "worker 作业内创建后立即关闭工作簿；openAfterCreate 已强制为 false，保存结果见 saved/bytes。"
+                        : "创建后立即关闭工作簿；openAfterCreate 仅影响响应语义，不表示延迟到作业结束关闭。";
+                }
                 ExcelUndoScope.RecordUnavailable(
                     data,
                     "新建工作簿属于文件生命周期操作，不在区域快照撤销范围内；请直接关闭/删除文件。");
 
                 Observation observation = Observation.Create(
                     "create_workbook",
-                    "已新建工作簿：" + fullPath + (openAfterCreate ? "（已打开）" : "（已保存未打开）"),
+                    "已新建工作簿：" + fullPath + "（已保存并关闭）",
                     true);
                 observation.AddTargetRef(fullPath);
                 return OperationResult.Succeed(
-                    "已新建工作簿：" + fullPath + (openAfterCreate ? "。" : "（已保存，未保持打开）。"),
+                    "已新建工作簿：" + fullPath + "（已保存并关闭）。",
                     data,
                     observation);
             }
             catch
             {
-                if (created != null && !saved)
+                if (created != null)
                 {
                     try
                     {
@@ -316,14 +354,18 @@ namespace Xlsx
                     Excel.Workbook copy = null;
                     try
                     {
+                        // P0：CSV 导出固定使用第一张工作表，不读取用户当前 Sheet。
                         string activeSheetName = string.Empty;
-                        object activeObject = source.ActiveSheet;
-                        Excel.Worksheet activeSheet = activeObject as Excel.Worksheet;
-                        if (activeSheet != null)
+                        Excel.Worksheet firstSheet = null;
+                        try
                         {
-                            activeSheetName = activeSheet.Name;
+                            firstSheet = ExcelComSupport.FirstWorksheet(source);
+                            activeSheetName = firstSheet.Name;
                         }
-                        ComHelper.Release(activeSheet, activeObject);
+                        finally
+                        {
+                            ComHelper.Release(firstSheet);
+                        }
 
                         application.Guard(delegate
                         {
@@ -403,7 +445,7 @@ namespace Xlsx
                 }
                 if (fileFormat == 6)
                 {
-                    data["note"] = "CSV 另存只导出当前活动工作表。";
+                    data["note"] = "CSV 另存只导出第一张工作表。";
                 }
                 ExcelUndoScope.RecordUnavailable(
                     data,
@@ -876,6 +918,8 @@ namespace Xlsx
             data["workbookName"] = workbook == null ? Path.GetFileName(path) : workbook.Name;
             data["created"] = created;
             data["opened"] = opened;
+            data["saved"] = false;
+            data["savePolicy"] = "none";
             data["template"] = templatePath;
             data["sheets"] = new JArray(GetWorksheetNames(workbook, null, workbook != null));
             data["bytes"] = File.Exists(path) ? new FileInfo(path).Length : 0;

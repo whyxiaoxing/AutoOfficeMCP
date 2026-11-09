@@ -1,11 +1,11 @@
 {
   "id": "excel_list_charts",
   "name": "excel_list_charts",
-  "description": "列出工作簿中的图表对象与图表页（只读）：图表名、所在工作表、类型、标题、首个系列数据源、位置尺寸与可见性。可指定 sheetName 只列一张表；includeChartSheets 控制是否包含独立图表页。示例：sheetName=\"Dashboard\"。",
   "appType": "excel",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "sheetName", "type": "string", "required": false, "description": "只列出指定工作表或图表页上的图表。" },
     { "name": "includeChartSheets", "type": "boolean", "required": false, "description": "是否包含独立图表页，默认 true。" },
     { "name": "maxResults", "type": "integer", "required": false, "description": "返回上限，默认 200。" }

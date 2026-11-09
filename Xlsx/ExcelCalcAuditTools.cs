@@ -293,7 +293,7 @@ namespace Xlsx
                 string rollbackNote =
                     "重算已执行，但 Excel 计算模式/迭代设置未能完整恢复：" + restoreError +
                     "。请手动在 Excel 公式选项中恢复原计算模式。";
-                return OperationResult.PartialApplied(1, rollbackNote, outcome.Observation, outcome.Data);
+                return OperationResult.PartialApplied(rollbackNote, outcome.Observation, outcome.Data);
             }
 
             return outcome;

@@ -7,3 +7,5 @@ D:\Code\c#\AutoOfficeMCP\Xlsx\obj\Debug\Xlsx.pdb
 D:\Code\c#\AutoOfficeMCP\Xlsx\obj\Debug\Xlsx.csproj.Up2Date
 D:\Code\c#\AutoOfficeMCP\.build-check2\Xlsx.dll
 D:\Code\c#\AutoOfficeMCP\.build-check2\Xlsx.pdb
+C:\Users\why\AppData\Local\Temp\AutoOfficeMCP_buildcheck\Xlsx.dll
+C:\Users\why\AppData\Local\Temp\AutoOfficeMCP_buildcheck\Xlsx.pdb

@@ -1,11 +1,11 @@
 {
   "id": "excel_create_sheet",
   "name": "excel_create_sheet",
-  "description": "新建工作表。可指定 position=before/after 与 referenceSheet，否则追加到末尾。名称最长 31 字符且不能包含 \\ / ? * [ ] :。示例：name=\"汇总\", position=\"after\", referenceSheet=\"Data\"。新建工作表属于结构变更，不登记自动撤销。",
   "appType": "excel",
   "category": "sheet",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "name", "type": "string", "required": true, "description": "新工作表名称，必须唯一。" },
     { "name": "position", "type": "string", "required": false, "description": "before 或 after；需要 referenceSheet。" },
     { "name": "referenceSheet", "type": "string", "required": false, "description": "定位参考工作表名。" }

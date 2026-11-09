@@ -433,9 +433,7 @@ namespace Xlsx
                 data,
                 "已应用的部分格式/值不会自动回滚；请对照 formattedCells/appliedCells 人工检查。");
             return OperationResult.PartialApplied(
-                succeededCells,
-                "已应用的 " + succeededCells.ToString(CultureInfo.InvariantCulture) +
-                " 个单元格不会自动回滚；" + error,
+                "已应用的部分单元格/格式不会自动回滚；" + error,
                 observation,
                 data);
         }
@@ -965,7 +963,6 @@ namespace Xlsx
                 if (remainingFormulas > 0)
                 {
                     return OperationResult.PartialApplied(
-                        data.Value<int>("convertedCells"),
                         "仍有 " + remainingFormulas.ToString(CultureInfo.InvariantCulture) +
                         " 个公式未固化（可能是数组公式或受保护区域）；请检查后手动处理。",
                         observation,
@@ -1090,9 +1087,7 @@ namespace Xlsx
                                 formattedCells > 0);
                             partialObservation.AddTargetRef(targetRef);
                             return OperationResult.PartialApplied(
-                                formattedCells,
-                                "已复制的 " + formattedCells.ToString(CultureInfo.InvariantCulture) +
-                                " 个单元格格式不会自动回滚；" + copyError,
+                                "已复制的单元格格式不会自动回滚；" + copyError,
                                 partialObservation,
                                 data);
                         }

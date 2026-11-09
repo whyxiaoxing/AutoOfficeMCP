@@ -1,11 +1,22 @@
 {
   "id": "word_md_export",
   "name": "word_md_export",
-  "description": "只读当前文档结构并生成 Markdown：标题样式→#、列表→- 或 1.、表格→管道表、内嵌/浮动图片→占位符；可直接返回 markdown，也可写 .md 文件（outputPath，覆盖需 confirm=true）。示例：word_md_export {}；写文件：{\"outputPath\":\"C:\\\\temp\\\\doc.md\",\"confirm\":true}；不需要表格：{\"includeTables\":false}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "outputPath",
       "type": "string",

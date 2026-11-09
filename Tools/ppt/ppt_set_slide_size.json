@@ -1,11 +1,11 @@
 {
   "id": "ppt_set_slide_size",
   "name": "ppt_set_slide_size",
-  "description": "【高危】修改演示文稿页面尺寸（16:9 / 4:3 / A4 / 自定义）。会改变所有页面布局，必须显式传 confirm=true。",
   "appType": "ppt",
   "category": "幻灯片操作",
-  "riskLevel": "high",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "size", "type": "string", "required": false, "description": "16:9、4:3、a4 或 custom，默认 16:9。" },
     { "name": "width", "type": "number", "required": false, "description": "size=custom 时的宽度（磅）。" },
     { "name": "height", "type": "number", "required": false, "description": "size=custom 时的高度（磅）。" },

@@ -309,6 +309,12 @@ namespace Office.Parallel
                                normalizedApp + "_）。";
                 return false;
             }
+            if (ParallelToolCatalog.ToolManagedTools.Contains(tool))
+            {
+                errorMessage = "office_batch_files 不支持 toolManaged 工具「" + tool +
+                               "」；创建/对比请使用单工具调用。";
+                return false;
+            }
             if (string.Equals(tool, "ppt_execute_vba", StringComparison.OrdinalIgnoreCase))
             {
                 errorMessage = "items[" + index.ToString(CultureInfo.InvariantCulture) +
@@ -359,14 +365,40 @@ namespace Office.Parallel
                 }
             }
 
+            // 每个 item 等价于单工具调用（OfficeWorkItem.Commands == null）：
+            // Word 显式 position=cursor 拒绝；省略/空 position 注入单工具默认值。
+            JObject normalizedArguments;
+            string positionError;
+            if (!ParallelToolCatalog.TryNormalizeSingleToolWordArguments(
+                    normalizedApp,
+                    tool,
+                    itemArguments,
+                    out normalizedArguments,
+                    out positionError))
+            {
+                errorMessage = positionError;
+                return false;
+            }
+
             string savePolicyText = ReadString(rawItem, "savePolicy");
             request.SavePolicy = savePolicyText;
-            string savePolicy = ParallelToolCatalog.NormalizeSavePolicy(savePolicyText);
-            if (savePolicy == null)
+            string savePolicy;
+            if (string.IsNullOrWhiteSpace(savePolicyText))
             {
-                errorMessage = "items[" + index.ToString(CultureInfo.InvariantCulture) +
-                               "].savePolicy 只允许 none 或 save。";
-                return false;
+                // 缺省按工具读写类型：写工具默认 save（失败也保存），读工具默认 none。
+                savePolicy = request.ReadOnly
+                    ? ParallelToolCatalog.SavePolicyNone
+                    : ParallelToolCatalog.SavePolicySave;
+            }
+            else
+            {
+                savePolicy = ParallelToolCatalog.NormalizeSavePolicy(savePolicyText);
+                if (savePolicy == null)
+                {
+                    errorMessage = "items[" + index.ToString(CultureInfo.InvariantCulture) +
+                                   "].savePolicy 只允许 none 或 save。";
+                    return false;
+                }
             }
 
             int timeoutSec = 0;
@@ -423,7 +455,7 @@ namespace Office.Parallel
             workItem.AppType = normalizedApp;
             workItem.ToolName = tool;
             workItem.FilePath = file.Trim();
-            workItem.Args = itemArguments == null ? new JObject() : (JObject)itemArguments.DeepClone();
+            workItem.Args = normalizedArguments;
             workItem.SavePolicy = savePolicy;
             workItem.TimeoutSec = timeoutSec;
             workItem.AffinityKey = ReadString(rawItem, "affinityKey").Trim();

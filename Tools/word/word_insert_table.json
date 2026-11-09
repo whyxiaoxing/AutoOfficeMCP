@@ -1,11 +1,22 @@
 {
   "id": "word_insert_table",
   "name": "word_insert_table",
-  "description": "插入表格：rows/cols 必需，data 二维数组，style、columnWidths、caption（自动“表 N”题注域）、position=start/cursor/end。首行 HeadingFormat=true 并加粗；表格数回读校验。示例：word_insert_table {\"rows\":3,\"cols\":2,\"data\":[[\"姓名\",\"分数\"],[\"张三\",\"90\"]],\"position\":\"end\",\"caption\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "rows",
       "type": "integer",
@@ -46,7 +57,13 @@
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "start/cursor/end，默认 cursor。"
+      "description": "start/cursor/end/paragraph；单工具省略时默认 end，office_batch 内省略时保持 cursor。"
+    },
+    {
+      "name": "paragraphIndex",
+      "type": "integer",
+      "required": false,
+      "description": "position=paragraph 时的 1 基段号；插入到该段起点之前。"
     }
   ]
 }

@@ -1,11 +1,11 @@
 {
   "id": "excel_merge_cells",
   "name": "excel_merge_cells",
-  "description": "合并或取消合并单元格。unmerge=true 时取消合并，否则合并。示例：range=\"Data!A1:C1\" 合并标题；{\"range\":\"Data!A1:C1\",\"unmerge\":true} 取消。结构变更不登记自动撤销。",
   "appType": "excel",
   "category": "format",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "要合并/取消合并的区域。" },
     { "name": "unmerge", "type": "boolean", "required": false, "description": "true 取消合并；默认 false 合并。" }
   ]

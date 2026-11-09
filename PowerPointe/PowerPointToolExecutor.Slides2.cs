@@ -38,7 +38,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -167,7 +167,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slides, presentation);
+                ComHelper.Release(slides);
             }
         }
 
@@ -226,7 +226,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -235,7 +235,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
                 {
@@ -292,10 +291,6 @@ namespace PowerPointe
                     true,
                     "ppt:" + presentation.Name,
                     data);
-            }
-            finally
-            {
-                ComHelper.Release(presentation);
             }
         }
     }

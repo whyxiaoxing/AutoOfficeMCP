@@ -8,8 +8,8 @@ using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 namespace PowerPointe
 {
     /// <summary>
-    /// PowerPoint MCP 工具执行器（54 个工具，按读取/写入/格式/动画/表格/图片/版面自检划分）。
-    /// 所有 COM 调用在 OfficeSession.RunPowerPoint 的 STA 主会话内执行；
+    /// PowerPoint MCP 工具执行器（52 个工具，按读取/写入/格式/动画/表格/图片/版面自检划分）。
+    /// 所有 COM 调用在 worker 作业内执行，演示文稿上下文只来自 OfficeSession.PowerPointPresentation；
     /// 工具名是唯一事实源，描述符与 CanExecute 共用同一组键。
     /// </summary>
     public sealed partial class PowerPointToolExecutor : IToolExecutor
@@ -68,9 +68,7 @@ namespace PowerPointe
             "ppt_replace_image",
             "ppt_set_image_format",
             "ppt_copy_slide_from_file",
-            "ppt_validate_layout",
-            "ppt_insert_table_from_excel",
-            "ppt_insert_chart_from_excel"
+            "ppt_validate_layout"
         };
 
         /// <summary>会修改演示文稿的工具；执行前后采集原生撤销组与状态签名。</summary>
@@ -115,9 +113,7 @@ namespace PowerPointe
                 "ppt_crop_image",
                 "ppt_replace_image",
                 "ppt_set_image_format",
-                "ppt_copy_slide_from_file",
-                "ppt_insert_table_from_excel",
-                "ppt_insert_chart_from_excel"
+                "ppt_copy_slide_from_file"
             };
 
         private static readonly Dictionary<string, Func<PowerPoint.Application, JObject, OperationResult>> Handlers =
@@ -150,11 +146,11 @@ namespace PowerPointe
                 toolName,
                 delegate(PowerPoint.Application application)
                 {
+                    // presentation 来自 worker 作业上下文，由 runner 持有并在作业末尾关闭；工具内不 Release。
                     PowerPoint.Presentation presentation = null;
                     JObject beforeState = null;
                     string documentName = string.Empty;
                     bool undoGroupStarted = false;
-                    try
                     {
                         if (writeTool)
                         {
@@ -196,10 +192,6 @@ namespace PowerPointe
                                 presentation, beforeState, documentName, undoGroupStarted, operationResult);
                         }
                         return operationResult;
-                    }
-                    finally
-                    {
-                        ComHelper.Release(presentation);
                     }
                 });
             if (result == null)
@@ -269,8 +261,6 @@ namespace PowerPointe
             handlers.Add("ppt_set_image_format", ExecuteSetImageFormat);
             handlers.Add("ppt_copy_slide_from_file", ExecuteCopySlideFromFile);
             handlers.Add("ppt_validate_layout", ExecuteValidateLayout);
-            handlers.Add("ppt_insert_table_from_excel", ExecuteInsertTableFromExcel);
-            handlers.Add("ppt_insert_chart_from_excel", ExecuteInsertChartFromExcel);
             return handlers;
         }
 

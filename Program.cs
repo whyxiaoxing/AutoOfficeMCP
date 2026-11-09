@@ -44,28 +44,14 @@ namespace AutoOfficeMCP
                     "server",
                     "server",
                     "internal");
-                // office_batch 调度桥：复用协议层的 registry 查找、高危确认与 discovery 路由。
-                CommonToolExecutor.ToolDispatcher = primaryHandler.ExecuteToolByName;
-                // 并行调度桥：office_batch_files 逐项执行同样复用协议层门禁与发现路由。
+                // 并行调度桥：office_batch 命令与 office_batch_files 逐项执行复用协议层门禁与发现路由。
                 ParallelDispatcher.ToolInvoker = primaryHandler.ExecuteToolByName;
                 ParallelDispatcher.ToolExists = delegate(string toolName)
                 {
                     return registry.Find(toolName) != null;
                 };
 
-                // PPT 的原生撤销与活动演示文稿语义要求主 STA 会话始终可用；
-                // Excel/Word 走进程 worker，PPT 与 PPT 相关 common 工具走本会话。
-                try
-                {
-                    MainStaSession.Instance.Start();
-                }
-                catch (Exception sessionError)
-                {
-                    Console.Error.WriteLine(
-                        "主 Office STA 会话启动失败；直接工具将返回错误，批量 worker 仍可尝试启动。" +
-                        Environment.NewLine + sessionError);
-                }
-
+                // 主线程不承载任何 Office COM：Excel/Word/PPT 全部由一进程一作业的 worker 执行。
                 using (ManualResetEventSlim shutdownEvent = new ManualResetEventSlim(false))
                 {
                     ConsoleCancelEventHandler cancelHandler = delegate(object sender, ConsoleCancelEventArgs cancelArgs)
@@ -94,9 +80,8 @@ namespace AutoOfficeMCP
                     }
                 }
 
-                // 退出前收口进程 worker 与主会话；最后再尝试收口进程级 Office 代理。
+                // 退出前收口进程 worker；主线程不再持有 Office 会话代理。
                 ParallelDispatcher.Instance.Shutdown();
-                MainStaSession.Instance.Shutdown();
                 ShutdownOfficeSession();
                 return 0;
             }

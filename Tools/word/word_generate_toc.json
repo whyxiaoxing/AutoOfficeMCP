@@ -1,16 +1,39 @@
 {
   "id": "word_generate_toc",
   "name": "word_generate_toc",
-  "description": "先删除已有目录，再在 start/cursor/end 插入目录并 Update/UpdatePageNumbers；levels 1-9。示例：word_generate_toc {\"position\":\"start\",\"levels\":3,\"includePageNumbers\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "position",
       "type": "string",
       "required": false,
-      "description": "start/cursor/end，默认 start。"
+      "description": "start/cursor/end/paragraph；单工具省略时默认 start，office_batch 内省略时保持 cursor。"
+    },
+    {
+      "name": "paragraphIndex",
+      "type": "integer",
+      "required": false,
+      "description": "position=paragraph 时的 1 基段号；插入到该段起点之前（插到标题之后请用标题后一个空段）。"
+    },
+    {
+      "name": "updateAfterInsert",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 true；生成后内部调用 word_field_update_all includeToc=true 刷新域与页码。false 时不刷新，可稍后单独调用 word_field_update_all。"
     },
     {
       "name": "levels",

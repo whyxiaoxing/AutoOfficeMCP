@@ -1,11 +1,11 @@
 {
   "id": "excel_hide_row_col",
   "name": "excel_hide_row_col",
-  "description": "隐藏或取消隐藏行/列。type=row/column；position 起始行号或列字母/列号；count 数量；unhide=true 显示。示例：{\"type\":\"column\",\"position\":\"D\",\"count\":2}。隐藏状态不在区域快照中，不登记自动撤销。",
   "appType": "excel",
   "category": "sheet",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "type", "type": "string", "required": true, "description": "row 或 column。" },
     { "name": "position", "type": "string", "required": true, "description": "起始行号，或列字母/列号。" },
     { "name": "count", "type": "integer", "required": false, "description": "行/列数量，默认 1。" },

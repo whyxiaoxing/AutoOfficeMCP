@@ -1,11 +1,22 @@
 {
   "id": "word_image_resize",
   "name": "word_image_resize",
-  "description": "缩放内嵌或浮动图片，单位磅：widthPt/heightPt/scalePercent/widthLimitPt，lockAspect 默认 true 按原比例防拉伸。返回 before/after 宽高和 ±0.5 磅回读核验。示例：word_image_resize {\"index\":1,\"collection\":\"inline\",\"widthPt\":120,\"lockAspect\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "index",
       "type": "integer",

@@ -260,12 +260,21 @@ namespace Xlsx
                 ExcelComSupport.EnsureWritable(application, workbook, source, "excel_copy_sheet");
                 application.Guard(delegate
                 {
+                    int sourceIndex = source.Index;
                     source.Copy(After: source);
-                    object active = application.ActiveSheet;
-                    copied = active as Excel.Worksheet;
+                    // P0：副本固定位于源表之后，用索引定位，不读取用户当前 Sheet。
+                    Excel.Sheets sheets = null;
+                    try
+                    {
+                        sheets = workbook.Worksheets;
+                        copied = sheets[sourceIndex + 1] as Excel.Worksheet;
+                    }
+                    finally
+                    {
+                        ComHelper.Release(sheets);
+                    }
                     if (copied == null)
                     {
-                        ComHelper.Release(active);
                         throw new OfficeComException(OfficeErrorCode.INTERNAL_ERROR, "复制工作表后无法取得新工作表对象。");
                     }
                     copied.Name = newName;

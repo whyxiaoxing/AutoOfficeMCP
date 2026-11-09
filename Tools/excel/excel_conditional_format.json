@@ -1,11 +1,11 @@
 {
   "id": "excel_conditional_format",
   "name": "excel_conditional_format",
-  "description": "条件格式维护。action=add（默认）沿用旧行为：rule=highlight 时用 operator+condition/condition2+color；rule=databar/colorscale/iconset 使用内置规则；clearExisting=true 先清空。action=list 列出现有规则、优先级、公式与格式；action=delete 按 ruleIndex（1 基）、rule（highlight/databar/colorscale/iconset）或 deleteAll=true 删除。示例：action=\"list\", range=\"Data!C2:C100\"；action=\"delete\", ruleIndex=1。条件格式规则不在区域快照中，不登记自动撤销。",
   "appType": "excel",
   "category": "format",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": false, "description": "目标区域；action=list/delete 省略时使用 UsedRange。" },
     { "name": "action", "type": "string", "required": false, "description": "add（默认）/list/delete。" },
     { "name": "rule", "type": "string", "required": false, "description": "add：highlight/databar/colorscale/iconset；delete：按规则类型删除。" },

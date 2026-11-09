@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -31,6 +32,18 @@ namespace Office.Parallel
         [JsonProperty("savePolicy")]
         public string SavePolicy { get; set; }
 
+        /// <summary>null 表示按工具类型推导；true 只读打开，false 可写打开。</summary>
+        [JsonProperty("readOnly")]
+        public bool? ReadOnly { get; set; }
+
+        /// <summary>open（worker 预打开 file）或 toolManaged（工具自行管理文档）。</summary>
+        [JsonProperty("openMode")]
+        public string OpenMode { get; set; }
+
+        /// <summary>office_batch 的命令列表；单工具作业为 null。</summary>
+        [JsonProperty("commands")]
+        public List<OfficeBatchCommand> Commands { get; set; }
+
         [JsonProperty("timeoutSec")]
         public int TimeoutSec { get; set; }
 
@@ -53,6 +66,9 @@ namespace Office.Parallel
             File = string.Empty;
             Arguments = new JObject();
             SavePolicy = "none";
+            ReadOnly = null;
+            OpenMode = ParallelToolCatalog.OpenModeOpen;
+            Commands = null;
             AffinityKey = string.Empty;
             IdempotencyKey = string.Empty;
         }
@@ -97,6 +113,18 @@ namespace Office.Parallel
 
         [JsonProperty("openedReadOnly")]
         public bool OpenedReadOnly { get; set; }
+
+        /// <summary>本次作业是否新建并拥有 Office 实例；false 表示附着用户实例，绝不 Quit。</summary>
+        [JsonProperty("applicationOwned")]
+        public bool ApplicationOwned { get; set; }
+
+        /// <summary>创建 Application 或首次轻量调用失败；调度器据此为本次作业重试一个新 worker。</summary>
+        [JsonProperty("applicationStartupFailed")]
+        public bool ApplicationStartupFailed { get; set; }
+
+        /// <summary>本次作业使用的 Office 进程 PID（仅 ApplicationOwned=true 时可用于强制清理）。</summary>
+        [JsonProperty("officePid")]
+        public int OfficePid { get; set; }
 
         [JsonProperty("saveSkippedReason")]
         public string SaveSkippedReason { get; set; }

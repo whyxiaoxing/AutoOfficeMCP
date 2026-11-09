@@ -64,6 +64,48 @@ namespace AutoOfficeMCP.Worker
             }
         }
 
+        /// <summary>
+        /// 快照指定进程名的全部 PID。用于 new Application() 前后的实例归属判定：
+        /// 创建后得到的 PID 不在创建前快照中，才说明本次作业新建了 Office 实例。
+        /// </summary>
+        public static int[] FindProcessIdsByName(string processName)
+        {
+            if (string.IsNullOrWhiteSpace(processName))
+            {
+                return new int[0];
+            }
+            try
+            {
+                Process[] processes = Process.GetProcessesByName(processName.Trim());
+                int[] ids = new int[processes.Length];
+                int count = 0;
+                foreach (Process process in processes)
+                {
+                    try
+                    {
+                        ids[count] = process.Id;
+                        count++;
+                    }
+                    finally
+                    {
+                        process.Dispose();
+                    }
+                }
+                if (count == ids.Length)
+                {
+                    return ids;
+                }
+                int[] trimmed = new int[count];
+                Array.Copy(ids, trimmed, count);
+                return trimmed;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[worker] 快照 Office 进程失败：" + processName + "；" + ex.Message);
+                return new int[0];
+            }
+        }
+
         /// <summary>按进程名查找 PID；多实例时优先取带主窗口的进程，找不到返回 0。</summary>
         public static int FindProcessIdByName(string processName)
         {

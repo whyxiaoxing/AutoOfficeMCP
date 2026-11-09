@@ -1,0 +1,168 @@
+{
+  "runId": "20261109-165901",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T16:59:17",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 5,
+    "PASS": 4,
+    "GATED": 0,
+    "FAIL": 1,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "E-15",
+      "tool": "excel_create_workbook",
+      "app": "excel",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 1.7,
+      "errorCode": "",
+      "message": "已新建工作簿：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\E-15-B\\out.xlsx（已保存并关闭）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": false,
+        "sha256": "",
+        "size": 0,
+        "mtimeNs": 0
+      },
+      "fileAfter": {
+        "exists": false,
+        "sha256": "",
+        "size": 0,
+        "mtimeNs": 0
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\E-15-B\\out.xlsx",
+          "size": 9136
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "E-18",
+      "tool": "excel_delete_chart",
+      "app": "excel",
+      "mode": "D",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 2.7,
+      "errorCode": "INVALID_PARAMS",
+      "message": "在工作表「Format」上找不到图表「Format!Chart 1」。 | 工具返回错误 INVALID_PARAMS：在工作表「Format」上找不到图表「Format!Chart 1」。；图表未删除：1",
+      "failures": [
+        "工具返回错误 INVALID_PARAMS：在工作表「Format」上找不到图表「Format!Chart 1」。",
+        "图表未删除：1"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "f6e8b2ccedcbbc8becd4b82589f2c15002ecd4b0fdbe39b516cec7c0d0b9c761",
+        "size": 16425,
+        "mtimeNs": 1794214338941782700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "74155cd2a2a78d3f5b77e7debea01b2ee12d02bc3a3b9e1521accb88c8a659a5",
+        "size": 16455,
+        "mtimeNs": 1794214749356042800
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "P-17",
+      "tool": "ppt_export_pdf",
+      "app": "ppt",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 3.79,
+      "errorCode": "",
+      "message": "已导出 PDF：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\P-17-B\\out.pdf（2 页）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "c8c7c40c64277693ec4a03df31e39eba51f91ea938aec64e4b4a87861a9186c7",
+        "size": 57779,
+        "mtimeNs": 1794214367591946700
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\P-17-B\\out.pdf",
+          "size": 63613
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "W-08",
+      "tool": "word_comment_delete",
+      "app": "word",
+      "mode": "D",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 4.6,
+      "errorCode": "",
+      "message": "已按索引倒序删除 1 个批注（2→1）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "0d80c4341130add9a5986b48487b162e05f55c9db7ae05b4c7521dee263739be",
+        "size": 37776,
+        "mtimeNs": 1794214744612794900
+      },
+      "outputs": [],
+      "note": ""
+    },
+    {
+      "id": "W-18",
+      "tool": "word_export",
+      "app": "word",
+      "mode": "F",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 9.36,
+      "errorCode": "",
+      "message": "已导出 TXT：F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\W-18-B\\out.txt（337 字节）。当前活动文档未被修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "1cc5db79e4f3703e53a7f266cc4117a93a803641310071dd1ce04a9ebb884414",
+        "size": 37745,
+        "mtimeNs": 1794214326429866200
+      },
+      "outputs": [
+        {
+          "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-165901\\W-18-B\\out.txt",
+          "size": 337
+        }
+      ],
+      "note": ""
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "id": "excel_export",
   "name": "excel_export",
-  "description": "把工作表区域导出为 CSV/JSON/PDF/选区图片(PNG)。format=csv 按行列写带引号转义文本（encoding 默认 utf8bom，便于 Excel 打开中文）；json 输出 {sheet,address,rows,columns,values[,formulas]}；pdf 用 Excel ExportAsFixedFormat（scope=range 导区域，scope=sheet 导整表）；image 通过 CopyPicture→临时图表导出 PNG，导出后删除临时图表。默认 overwrite=false，目标存在时拒绝。示例：format=\"pdf\", path=\"D:\\\\out\\\\report.pdf\", range=\"报表!A1:H60\", overwrite=true；format=\"csv\", path=\"D:\\\\out\\\\data.csv\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "format", "type": "string", "required": true, "description": "csv / json / pdf / image（png 同 image）。" },
     { "name": "path", "type": "string", "required": true, "description": "输出文件路径（纯文件名、工作目录内相对子路径或绝对路径）；父目录不存在时仅在工作目录内自动创建，工作目录外需预先存在。" },
     { "name": "range", "type": "string", "required": false, "description": "导出区域；省略则使用 sheetName 或活动工作表的 UsedRange。" },

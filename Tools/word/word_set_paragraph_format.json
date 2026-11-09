@@ -1,11 +1,22 @@
 {
   "id": "word_set_paragraph_format",
   "name": "word_set_paragraph_format",
-  "description": "设置单段格式（1 基段号）：alignment/firstLineIndent(字符)/beforeSpacing/afterSpacing/fontSize/fontName/bold/italic/color，逐项回读。越界返回“第 N 段不存在（当前共 M 段）”。示例：word_set_paragraph_format {\"paragraphIndex\":2,\"alignment\":\"center\",\"fontSize\":12}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "paragraphIndex",
       "type": "integer",
@@ -46,7 +57,19 @@
       "name": "fontName",
       "type": "string",
       "required": false,
-      "description": "字体名，同时写 Name 与 NameFarEast。"
+      "description": "字体名，同时写 Name/NameAscii/NameFarEast 三个字体槽（各槽独立失败，单槽失败不影响其余槽）。"
+    },
+    {
+      "name": "strictFontName",
+      "type": "boolean",
+      "required": false,
+      "description": "字体名严格校验，默认 false。false：三个字体槽回读全空且设置未抛异常时视为成功并返回 warning；回读非空但不匹配仍判失败。true：回读全空也判失败，保持旧版严格行为。"
+    },
+    {
+      "name": "verifyRuns",
+      "type": "boolean",
+      "required": false,
+      "description": "逐字符校验字体，默认 false。true 时遍历 range.Characters（当前 PIA 未暴露 Range.Runs，仅比较非空白字符），COM 调用量较大。"
     },
     {
       "name": "bold",

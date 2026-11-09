@@ -1,12 +1,12 @@
 {
   "id": "ppt_replace_image",
   "name": "ppt_replace_image",
-  "description": "用本地图片替换已有图片形状，保留原位置与尺寸。source 为纯文件名时从工作目录解析，也可传本机绝对路径。示例：ppt_replace_image {\"shapeId\":9,\"source\":\"new-logo.png\"}。",
   "appType": "ppt",
   "category": "图片",
-  "riskLevel": "medium",
   "parameters": [
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "幻灯片索引：省略/-1=当前页，0=第一页，1..N=1 基索引。" },
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
     { "name": "shapeId", "type": "integer", "required": true, "description": "要替换的图片形状 id。" },
     { "name": "source", "type": "string", "required": true, "description": "新图片纯文件名或本机绝对路径。" }
   ]

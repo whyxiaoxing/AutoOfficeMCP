@@ -1,11 +1,22 @@
 {
   "id": "word_table_delete_row_col",
   "name": "word_table_delete_row_col",
-  "description": "删除表格指定行/列区间（倒序删除）。该高危操作复用 SecurityGate 的 security.allowDeleteSheet 配置，默认拒绝；合并单元格导致失败时返回原因。示例：word_table_delete_row_col {\"tableIndex\":1,\"target\":\"row\",\"index\":2,\"count\":1}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "high",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "tableIndex",
       "type": "integer",

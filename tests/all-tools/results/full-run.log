@@ -1,0 +1,355 @@
+server tools = 202；夹具 workspace = F:\c#2\AutoOfficeMCP\workspace
+开始执行 304 个用例（parallel=4，run=20261109-170021）
+[ ] W-01  B         word_apply_as_revision                    已以修订模式替换第 2 段中的原文，产生 2 个修订。
+[ ] W-04  B         word_caption_xref                         已为 1 个目标添加题注（target=tables，并创建 1 个书签）。
+[F] W-02  B         word_apply_style                          已将 1 个段落应用样式「标题 1」（请求：Heading1）。 | 段落样式未变为 Heading1：''
+[ ] W-03  B         word_beautify                             文档美化完成：页边距 已设置，样式主题 0 项，正文行距段 0 个。
+[F] W-07  B         word_comment_add                          已在第 3 段添加批注 #3。 | comments 未增加：None
+[ ] W-08  B         word_comment_delete                       已按索引倒序删除 1 个批注（2→1）。
+[ ] W-06  B         word_clear_format                         已清除全文的直接字符/段落格式（231 字符，18 段）。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）
+[F] W-09  B         word_comment_resolve                     INVALID_PARAMS 工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。） | 工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）；写工具返回成功但文件
+[F] W-05  B         word_cjk_spacing                          未发现需要补充中西文空格的位置（范围：全文（18 段））；文档未修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+[ ] W-10  A         word_comments_read                        读取 0/0 个批注。
+[ ] W-11  A         word_compare_documents                    已生成修订对比稿：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-11-A\out.docx（4 个修订，37876 字节）。
+[ ] W-11  B         word_compare_documents                    已生成修订对比稿：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-11-B\out.docx（4 个修订，37870 字节）。
+[ ] W-10  B         word_comments_read                        读取 2/2 个批注。
+[F] W-13  B         word_delete_text                          目标选区为空，未删除任何内容。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）；删除后段落文本未变化
+[ ] W-14  A         word_doc_merge                            已把 aux-base.docx 插入到 文档末尾（插入 231 字符、18 段；mode=preserve）。
+[ ] W-12  B         word_content_controls                     已创建内容控件（type=wdContentControlText，title=CHECK，当前共 1 个）。
+[ ] W-14  B         word_doc_merge                            已把 aux-base.docx 插入到 文档末尾（插入 231 字符、18 段；mode=preserve）。
+[ ] W-15  B         word_doc_properties                       已更新文档属性：title/author，全部回读一致。
+[ ] W-16  A         word_document_stats                       文档统计：0 词，0 段（Word 内置口径），1 个段落对象（paragraphsCollection），0 个表格，0 个图片/形状对象。
+[ ] W-16  B         word_document_stats                       文档统计：33 词，15 段（Word 内置口径），18 个段落对象（paragraphsCollection），1 个表格，1 个图片/形状对象。
+[ ] W-17  A         word_equations_list                       共 0 个公式（OMath）。
+[ ] W-17  B         word_equations_list                       共 0 个公式（OMath）。
+[ ] W-18  A         word_export                               已导出 TXT：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-18-A\out.txt（2 字节）。当前活动文档未被修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）
+[ ] W-18  B         word_export                               已导出 TXT：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-18-B\out.txt（337 字节）。当前活动文档未被修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）
+[F] W-20  B         word_field_update_all                     已刷新 0 个域和 0 个目录。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+[ ] W-19  B         word_extract_images                       已导出 1 张图片到 F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-19-B\outdir（文档图片对象 1 个，原文档未修改）。
+[ ] W-21  A         word_fields_list                          读取 0 个域（含正文/页眉页脚等故事范围）。
+[ ] W-21  B         word_fields_list                          读取 0 个域（含正文/页眉页脚等故事范围）。
+[F] W-22  B         word_find_and_select                      已选中普通文本（第 2 段，5 字符）。 | 锚点不符合预期：{}
+[ ] W-23  B         word_footnote_manage                      已添加 脚注（当前共 1 个）。
+[ ] W-25  A         word_generate_toc                         已生成 3 级目录（原有目录 0 个已先删除），并已通过 word_field_update_all includeToc=true 刷新域与目录。
+[ ] W-24  B         word_format_text                          已对全文设置 1 项字体格式，回读全部一致。
+[ ] W-25  B         word_generate_toc                         已生成 3 级目录（原有目录 0 个已先删除），并已通过 word_field_update_all includeToc=true 刷新域与目录。
+[ ] W-26  A         word_get_context                          已读取 Word 上下文：选区 0 字符，文档共 1 段，标题 0 个。
+[ ] W-26  B         word_get_context                          已读取 Word 上下文：选区 0 字符，文档共 18 段，标题 1 个。
+[ ] W-27  B         word_get_paragraph_info                   读取第 2 段信息。
+[ ] W-28  A         word_goto_page                            已选中第 1 页首段（第 1 段，共 1 页）。
+[ ] W-28  B         word_goto_page                            已选中第 1 页首段（第 1 段，共 1 页）。
+[ ] W-30  A         word_hidden_text_report                   未在正文中发现隐藏文字。
+[ ] W-29  B         word_header_footer                        已更新第 1 节primary页眉页脚。
+[F] W-31  B         word_image_layout                        CLIPBOARD_DISABLED 工具「word_image_layout」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_image_la
+[ ] W-30  B         word_hidden_text_report                   未在正文中发现隐藏文字。
+[ ] W-32  B         word_image_resize                         已缩放内嵌图片 1 至 120×80 磅。
+[ ] W-33  A         word_images_list                          读取 0 个内嵌图片、0 个浮动对象。
+[F] W-34  A         word_insert_equation                     CLIPBOARD_DISABLED 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_inser
+[ ] W-33  B         word_images_list                          读取 1 个内嵌图片、0 个浮动对象。
+[F] W-34  B         word_insert_equation                     CLIPBOARD_DISABLED 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_inser
+[F] W-35  A         word_insert_image                         已插入内嵌图片（索引 1，实际 72×48 磅）。 | inlineShapes 未增加：None
+[F] W-35  B         word_insert_image                         已插入内嵌图片（索引 2，实际 72×48 磅）。 | inlineShapes 未增加：None
+[ ] W-37  A         word_insert_text                          已在文档末尾追加 19 个字符（Content.InsertAfter，不额外新建段落）。
+[F] W-36  A         word_insert_table                         已插入 2×2 表格（索引 1），首行已设为标题行并加粗。 | 表格数未增加：stats=1 list=1
+[ ] W-37  B         word_insert_text                          已在文档末尾追加 19 个字符（Content.InsertAfter，不额外新建段落）。
+[ ] W-36  B         word_insert_table                         已插入 2×2 表格（索引 2），首行已设为标题行并加粗。
+[ ] W-38  B         word_line_numbering                       已完成 1/1 节的行号设置。
+[ ] W-39  A         word_list_paragraphs                      读取 1/1 个段落。
+[F] W-40  A         word_md_export                            已导出 Markdown：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-40-A\out.md（0 字符，0 字节；文档未修改）。 | Markdown 导出文件缺失或为空：'F:\\c#2\\AutoOfficeMCP\\workspace\
+[ ] W-39  B         word_list_paragraphs                      读取 18/18 个段落。
+[ ] W-40  B         word_md_export                            已导出 Markdown：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-40-B\out.md（309 字符，309 字节；文档未修改）。
+[ ] W-41  A         word_md_import                            已从 Markdown 导入 2 个块（插入 2 段，标题样式 1 个，列表 0 个；0 个表格行按文本导入）。
+[ ] W-41  B         word_md_import                            已从 Markdown 导入 2 个块（插入 2 段，标题样式 1 个，列表 0 个；0 个表格行按文本导入）。
+[F] W-42  B         word_normalize_headings                  INVALID_PARAMS 未发现可转换的手工编号标题段（范围：全文（18 段），扫描 15 段）。支持：第X章/第X节、一、二、、（一）、1. / 1.2 / 1.2.3 + 空格、1 空格 标题。请先用 word_style_audit 检查候选段落。 | 工具返回错误 INVALID_PARAMS：未发现可转换的手工编号标题段（范围：全文（
+[ ] W-43  A         word_page_map                             已读取页/段映射：共 1 页，每页均有段落。
+[ ] W-43  B         word_page_map                             已读取页/段映射：共 1 页，每页均有段落。
+[F] W-44  B         word_punctuation_normalize                未发现需要规范化的中英文标点（范围：全文（18 段））；文档未修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+[ ] W-45  A         word_read_selection                       读取当前选区：0 字符，第 1 段。
+[ ] W-45  B         word_read_selection                       读取当前选区：0 字符，第 1 段。
+[ ] W-46  A         word_reading_time                         预计阅读 0.0 分钟（汉字 0，英文词 0）。
+[ ] W-46  B         word_reading_time                         预计阅读 0.1 分钟（汉字 0，英文词 29）。
+[F] W-47  B         word_rebuild_numbering                    未检测到自动编号段落，文档未修改。若编号是手工输入的，本工具不会改动。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+[ ] W-48  A         word_repeat_check                         查重统计完成：扫描 0 段、0 字符、0 句；重复句 0 条，重复 4-gram 0 条。
+[ ] W-49  B         word_replace_text                         已替换 2 处「Alpha」→「Beta」。
+[ ] W-48  B         word_repeat_check                         查重统计完成：扫描 15 段、201 字符、6 句；重复句 0 条，重复 4-gram 0 条。
+[ ] W-50  B         word_revision_accept                      已接受修订 1（wdRevisionInsert），修订数 1→0。
+[ ] W-51  B         word_revision_reject                      已拒绝修订 1（wdRevisionInsert），修订数 1→0。
+[ ] W-52  A         word_revisions_list                       读取 0/0 个修订。
+[ ] W-52  B         word_revisions_list                       读取 1/1 个修订。
+[ ] W-53  B         word_section_manage                       已完成 1/1 节的页面设置。
+[ ] W-54  B         word_set_page_setup                       页面设置已应用到 1 个节，关键值回读一致。
+[ ] W-55  B         word_set_paragraph_format                 已设置第 2 段格式，1 项回读一致。
+[ ] W-56  A         word_style_audit                          样式审计完成：扫描 0 段，0 段存在直接格式化，0 段疑似应套用标题样式。
+[F] W-57  B         word_style_modify                        INVALID_PARAMS 样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）
+[ ] W-56  B         word_style_audit                          样式审计完成：扫描 15 段，0 段存在直接格式化，0 段疑似应套用标题样式。
+[ ] W-58  A         word_styles_list                          读取 93 个样式（文档共 373 个，过滤 paragraph）。
+[F] W-59  A         word_table_add_row_col                   INVALID_PARAMS 表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。 | 工具返回错误 INVALID_PARAMS：表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。；写工具返回成功但文件未变化（未落盘）；所
+[ ] W-59  B         word_table_add_row_col                    已为表格 1 增加 1 行、0 列。
+[ ] W-58  B         word_styles_list                          读取 93 个样式（文档共 373 个，过滤 paragraph）。
+[ ] W-60  B         word_table_convert                        已把第 1 个表格转换为文本（分隔符 tab(\t)），表格数 1→0。
+[G] W-61  B         word_table_delete_row_col                CANCELLED 删除表格行/列被安全策略取消（当前复用 security.allowDeleteSheet 配置）：工具「word_table_delete_row_col」 被安全策略取消：config.json 中 security.allowDeleteSheet 为 false，删除工作表属于不可逆高危操作。若要放行，请编辑 
+[ ] W-63  B         word_table_formula                        已向表格 1 的 (3,3) 写入公式域 =SUM(ABOVE)，结果「20」。
+[F] W-64  A         word_table_merge_cells                   INVALID_PARAMS 表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。 | 工具返回错误 INVALID_PARAMS：表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。；写工具返回成功但文件未变化（未落盘）；所
+[ ] W-62  B         word_table_format                         表格 1 格式已应用（边框/底纹/列宽/对齐/标题行按请求处理）。
+[ ] W-64  B         word_table_merge_cells                    已合并表格 1 的 (1,1)-(1,2)。合并后行列索引可能变化。
+[ ] W-66  B         word_table_set_cell                       已写入表格 1 第 2 行第 2 列。
+[ ] W-67  B         word_table_set_col                        已写入表格 1 第 2 列 3 个单元格。
+[ ] W-65  B         word_table_read                           已读取表格 1 的 3×3 单元格。
+[ ] W-68  B         word_table_set_row                        已写入表格 1 第 2 行 3 个单元格。
+[ ] W-69  A         word_tables_list                          共 0 个正文表格。
+[ ] W-69  B         word_tables_list                          共 1 个正文表格。
+[ ] W-70  B         word_track_changes_toggle                 修订模式已开启（原值 False）。
+[G] W-71  B         word_vertical_text                       INVALID_PARAMS shapeIndex=1 超出范围；当前文档共 0 个形状。
+[ ] E-02  B         excel_apply_formula                       已应用 1 个公式操作。
+[ ] E-01  B         excel_analyze_data                        已生成数据摘要，源区域 'Data'!A1:C9。 输出到 'Data'!F1:I11。
+[ ] W-72  A         word_watermark                            已添加 1 个页眉水印「AutoOfficeMCP」。
+[G] E-05  B         excel_camera_picture                     CLIPBOARD_DISABLED 工具「excel_camera_picture」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。
+[ ] E-03  B         excel_autofit                             自动调整完成：'Data'!A1:C5。
+[G] E-04  B         excel_batch_rename_sheets                CANCELLED 工具「excel_batch_rename_sheets」 被安全策略取消：config.json 中 security.allowDeleteSheet 为 false，删除工作表属于不可逆高危操作。若要放行，请编辑 F:\c#2\AutoOfficeMCP\config.json，把 security.allowD
+[ ] W-72  B         word_watermark                            已添加 1 个页眉水印「AutoOfficeMCP」。
+[ ] E-08  B         excel_comment_manage                      批注操作完成：1 处已修改。
+[ ] E-06  B         excel_clean_data                          数据清洗完成：trim，目标 'Data'!F1:F2。
+[ ] E-07  B         excel_clear_range                         已清除 'Data'!E1:E2 的 contents。
+[ ] E-09  B         excel_conditional_format                  已应用条件格式：'Data'!A1:C5（highlight）。
+[ ] E-11  B         excel_copy_sheet                          工作表已复制：Data -> DataCopy。
+[F] E-11  A         excel_copy_sheet                         SHEET_NOT_FOUND 找不到工作表「Data」。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。；工作表 'DataCopy' 不存在：['Sheet1']
+[ ] E-10  B         excel_copy_format                         格式复制完成：'Data'!E1。
+[F] E-12  A         excel_create_chart                       SHEET_NOT_FOUND 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；图表数未增加：0
+[ ] E-12  B         excel_create_chart                        图表已创建：'Data'!Chart 1。
+[ ] E-13  B         excel_create_pivot_table                  透视表已创建：'Pivot'!A3（PivotTable_20261109_170757）。
+[F] E-13  A         excel_create_pivot_table                 SHEET_NOT_FOUND 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；工作表 'Pivot' 不存在：['Sheet1']
+[ ] E-14  B         excel_create_sheet                        工作表已创建：NewSheet。
+[ ] E-15  A         excel_create_workbook                     已新建工作簿：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\E-15-A\out.xlsx（已保存并关闭）。
+[ ] E-15  B         excel_create_workbook                     已新建工作簿：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\E-15-B\out.xlsx（已保存并关闭）。
+[ ] E-14  A         excel_create_sheet                        工作表已创建：NewSheet。
+[ ] E-16  B         excel_cross_sheet_consolidate             已汇总 2 个工作表共 8 行数据到 'Summary'!A1:C9。
+[ ] E-18  B         excel_delete_chart                        图表已删除：Chart 1。
+[ ] E-17  B         excel_data_validation_manage              数据验证已设置：'Data'!E1。
+[G] E-19  B         excel_delete_row_col                     CANCELLED 工具「excel_delete_row_col」被安全策略拒绝：删除行列属于不可逆高危操作，受 config.json 的 security.allowDeleteSheet 控制。请先备份，或由用户授权后把该配置项改为 true。
+[G] E-20  B         excel_delete_sheet                       CANCELLED 工具「excel_delete_sheet」 被安全策略取消：config.json 中 security.allowDeleteSheet 为 false，删除工作表属于不可逆高危操作。若要放行，请编辑 F:\c#2\AutoOfficeMCP\config.json，把 security.allowDeleteSh
+[ ] E-21  B         excel_diff_sheets                         比较完成：差异 28 处。
+[ ] E-22  B         excel_error_scan                          扫描完成：未发现错误单元格。
+[ ] E-23  A         excel_evaluate                            公式求值完成：=1+1
+[F] E-24  B         excel_export                             CLIPBOARD_DISABLED 工具「excel_export」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「excel_export」依赖 Wi
+[ ] E-23  B         excel_evaluate                            公式求值完成：=1+1
+[ ] E-26  B         excel_find_replace                        已替换 1 处，目标 'Data'!A1:E9。
+[F] E-25  B         excel_filter_data                        INVALID_RANGE 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _AutoFilter 方法无效） | 工具返回错误 INVALID_RANGE：目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10
+[ ] E-27  B         excel_format_range                        已格式化 'Data'!A1:C1。
+[S] E-31  B         excel_freeze_and_view                     工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] E-28  B         excel_formula_audit                       公式审计完成：公式 0 个，断链引用 0 处，错误公式 0 个，外部链接 0 个。
+[ ] E-30  B         excel_formula_to_value                    已把 1 个公式固化为值：'Calc'!C2:C4。
+[ ] E-29  B         excel_formula_reference_audit             引用平移审计完成：1 个公式，发现 0 个引用问题，抽样 1 个单元格独立重算全部一致。
+[ ] E-33  B         excel_generate_report                     报表已生成：Report。
+[ ] E-32  B         excel_function_catalog                    函数目录匹配 8 条，返回 8 条。
+[ ] E-32  A         excel_function_catalog                    函数目录匹配 8 条，返回 8 条。
+[ ] E-34  A         excel_get_context                         已读取 Excel 上下文：工作簿「check-A-E-34.xlsx」，活动工作表「Sheet1」。
+[ ] E-34  B         excel_get_context                         已读取 Excel 上下文：工作簿「check-B-E-34.xlsx」，活动工作表「Data」。
+[ ] E-35  B         excel_get_protection_status               已读取工作簿「check-B-E-35.xlsx」的保护状态。
+[ ] E-36  A         excel_get_selection                       已读取当前选区。
+[ ] E-36  B         excel_get_selection                       已读取当前选区。
+[ ] E-37  B         excel_goal_seek                           单变量求解完成：'Calc'!C2 达到 30。
+[ ] E-38  A         excel_hidden_inventory                    隐藏清单：隐藏工作表 0 个，隐藏行 0 行，隐藏列 0 列。
+[ ] E-38  B         excel_hidden_inventory                    隐藏清单：隐藏工作表 0 个，隐藏行 0 行，隐藏列 0 列。
+[ ] E-39  B         excel_hide_row_col                        已隐藏：'Data'!2:2。
+[ ] E-40  B         excel_hyperlink_manage                    超链接已设置。
+[ ] E-41  B         excel_import                              已导入 4 行 × 3 列到 'Import'!A1:C4。
+[ ] E-41  A         excel_import                              已导入 4 行 × 3 列到 'Import'!A1:C4。
+[ ] E-42  B         excel_insert_row_col                      已插入：'Data'!2:2。
+[ ] E-42  A         excel_insert_row_col                      已插入：'Sheet1'!2:2。
+[ ] E-43  B         excel_list_charts                         已列出 1 个图表。
+[ ] E-43  A         excel_list_charts                         已列出 0 个图表。
+[ ] E-44  B         excel_list_merged_cells                   已列出 1 个合并区域。
+[ ] E-45  A         excel_list_sheets                         工作簿「check-A-E-45.xlsx」共 1 个工作表。
+[ ] E-45  B         excel_list_sheets                         工作簿「check-B-E-45.xlsx」共 3 个工作表。
+[ ] E-46  A         excel_macro_list                          工作簿不包含 VBA 工程。
+[F] E-47  A         excel_merge_cells                        SHEET_NOT_FOUND 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；所有回读工具均失败；合并区域数为 0：None
+[ ] E-47  B         excel_merge_cells                         已合并 'Data'!E1:F1。
+[ ] E-46  B         excel_macro_list                          工作簿不包含 VBA 工程。
+[ ] E-48  B         excel_named_range_manage                  已创建命名区域「TestRange2」。
+[ ] E-49  B         excel_numbers_as_text_fix                 文本型数字修复完成：检测 0 个，已修复 0 个。
+[ ] E-50  B         excel_paste_special                       选择性粘贴完成：'Data'!E1:F3（values）。
+[ ] E-51  B         excel_powerquery_refresh                  Power Query 刷新完成：成功 0 个。
+[ ] E-52  B         excel_precision_check                     精度扫描完成：0 个问题（文本数值 0，科学计数 0，舍入 0，浮点累计差 无）。
+[F] E-53  B         excel_print_setup                        PARTIAL_APPLY 部分应用：操作已中止；部分改动可能已生效，请先回读确认；不会自动重放。 回滚说明：部分打印设置未生效：orientation：不能设置类 PageSetup 的 Orientation 属性 请先确认打印机可用、工作表未保护，再人工修正。 | 工具返回错误 PARTIAL_APPLY：部分应用：操作已中止；部分改动可能
+[ ] E-54  B         excel_profile_files                       OpenXML 只读画像 6 个工作表，源文件未保存。
+[ ] E-54  A         excel_profile_files                       OpenXML 只读画像 6 个工作表，源文件未保存。
+[ ] E-55  B         excel_protect_sheet                       工作表已保护。
+[ ] E-56  B         excel_protect_workbook                    工作簿保护已启用。
+[ ] E-57  B         excel_query_files                         OpenXML 查询完成：扫描 22 行，匹配 22 行，返回 22 行。
+[ ] E-57  A         excel_query_files                         OpenXML 查询完成：扫描 22 行，匹配 22 行，返回 22 行。
+[ ] E-58  B         excel_range_profile                       范围画像已生成：'Data'!A1:F20。
+[ ] E-59  B         excel_read_range                          已读取 'Data'!A1:C5。
+[ ] E-60  B         excel_recalculate                         重算完成（scope=range，calcMode=auto，fullRebuild=true）；已回读目标范围：公式 1 个，错误值 0 个，值变化 0 个单元格。 原计算模式已恢复为 auto。
+[ ] E-63  B         excel_rename_sheet                        工作表已重命名：Calc -> CalcRenamed。
+[F] E-62  B         excel_remove_duplicates                   已删除 2 行重复数据：'Data'!A1:C6。 | 去重后行数未减少：9
+[ ] E-61  B         excel_regex_extract                       正则提取完成：匹配 2 个单元格，已写入 'Data'!G1:G2。
+[ ] E-66  B         excel_save_as                             已另存副本：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\E-66-B\out.xlsx，原工作簿未被修改。
+[ ] E-66  A         excel_save_as                             已另存副本：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\E-66-A\out.xlsx，原工作簿未被修改。
+[ ] E-64  B         excel_rmb_upper                           人民币大写转换完成：成功 2 个，已写入 'Data'!C2:C3。
+[G] E-65  B         excel_run_vba                            VBA_DISABLED 工具「excel_run_vba」 被安全策略拒绝：config.json 中 security.allowVba 为 false。若要放行，请编辑 F:\c#2\AutoOfficeMCP\config.json，把 security.allowVba 改为 true，然后重启 MCP server。
+[ ] E-68  B         excel_sheet_toc                           已生成目录页：'目录'!A1:C4（3 个工作表）。
+[ ] E-68  A         excel_sheet_toc                           已生成目录页：'目录'!A1:C2（1 个工作表）。
+[ ] E-67  B         excel_search_all                          搜索完成：共 1 条匹配。
+[ ] E-67  A         excel_search_all                          搜索完成：共 0 条匹配。
+[F] E-72  B         excel_transform_data                     CLIPBOARD_DISABLED 工具「excel_transform_data」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「excel_tran
+[F] E-69  B         excel_sort_data                          INVALID_RANGE 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _Sort 方法无效） | 工具返回错误 INVALID_RANGE：目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（
+[ ] E-70  B         excel_sparkline_manage                    已添加 1 组迷你图。
+[ ] E-71  B         excel_table_manage                        已创建 Excel 表「CheckTable」。
+[ ] E-73  B         excel_update_chart                        图表已更新：Chart 1（1 项）。
+[ ] E-74  B         excel_write_data                          已写入 'Data'!E1:F2（2 行 × 2 列）。
+[ ] P-01  B         ppt_add_animation                         已为第 1 张幻灯片的 2 个形状添加动画。
+[F] P-02  A         ppt_add_speaker_notes                    INVALID_PARAMS slideIndex 超出范围：2（当前共 1 张；<=0=第一张，1..N=1 基索引）。 | 工具返回错误 INVALID_PARAMS：slideIndex 超出范围：2（当前共 1 张；<=0=第一张，1..N=1 基索引）。；写工具返回成功但文件未变化（未落盘）；所有回读工具均失败
+[ ] P-02  B         ppt_add_speaker_notes                     已为第 2 张幻灯片添加演讲备注。
+[ ] P-04  B         ppt_apply_theme                           已应用主题文件：test.thmx。
+[ ] P-05  B         ppt_apply_transition                      已为 2 张幻灯片应用切换效果 wipe。
+[ ] P-03  B         ppt_align_shapes                          已对齐第 1 张幻灯片上的 4 个形状。
+[F] P-08  A         ppt_copy_slide_from_file                 INVALID_RANGE 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x80048240；原始信息：Slides.InsertFromFile : Integer out of range. 2 is not in FileName's valid range of 0 to 1
+[ ] P-06  B         ppt_beautify_slides                       已美化 2 张幻灯片。
+[ ] P-08  B         ppt_copy_slide_from_file                  已从 aux-base.pptx 复制第 1 页到第 2 页。
+[F] P-07  B         ppt_clear_slide                           已清空第 2 张幻灯片，共删除 3 个形状。 | 第 2 页仍有形状：2
+[ ] P-09  B         ppt_create_slides                         已创建 1 张幻灯片。
+[ ] P-10  B         ppt_crop_image                            已裁切第 1 张幻灯片上的图片 Picture 2。
+[ ] P-11  B         ppt_delete_animation                      已删除第 1 张幻灯片上的 1 个动画。
+[ ] P-12  B         ppt_delete_shape                          已删除第 1 张幻灯片上的形状 Picture 2。
+[ ] P-13  B         ppt_delete_slide                          已删除第 2 张幻灯片。
+[F] P-14  A         ppt_duplicate_slide                       已复制第 1 张幻灯片到第 2 张。 | 幻灯片数不是 3：2
+[ ] P-14  B         ppt_duplicate_slide                       已复制第 1 张幻灯片到第 2 张。
+[G] P-15  B         ppt_execute_vba                          VBA_DISABLED 工具「ppt_execute_vba」 被安全策略拒绝：config.json 中 security.allowVba 为 false。若要放行，请编辑 F:\c#2\AutoOfficeMCP\config.json，把 security.allowVba 改为 true，然后重启 MCP server。
+[ ] P-16  B         ppt_export_images                         已导出 2 张幻灯片图片到：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\P-16-B\outdir
+[ ] P-17  A         ppt_export_pdf                            已导出 PDF：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\P-17-A\out.pdf（1 页）。
+[ ] P-17  B         ppt_export_pdf                            已导出 PDF：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\P-17-B\out.pdf（2 页）。
+[ ] P-19  B         ppt_format_table                          已格式化第 2 张幻灯片的表格（2 项）。
+[ ] P-20  B         ppt_format_text                           已对第 1 张幻灯片的 1 个文本框应用文字格式。
+[ ] P-18  B         ppt_format_slide                          已格式化第 1 张幻灯片。
+[ ] P-21  A         ppt_get_presentation_info                 已读取演示文稿信息：check-A-P-21.pptx，共 1 张幻灯片。
+[ ] P-21  B         ppt_get_presentation_info                 已读取演示文稿信息：check-B-P-21.pptx，共 2 张幻灯片。
+[ ] P-22  A         ppt_get_slide_content                     已读取第 1 张幻灯片内容。
+[ ] P-22  B         ppt_get_slide_content                     已读取第 1 张幻灯片内容。
+[ ] P-23  B         ppt_get_table                             已读取第 2 张幻灯片的 3×3 表格。
+[F] P-24  A         ppt_get_thumbnail                         已生成第 1 张幻灯片缩略图（640×480）。 | 缩略图未返回 image content
+[F] P-24  B         ppt_get_thumbnail                         已生成第 1 张幻灯片缩略图（640×360）。 | 缩略图未返回 image content
+[ ] P-25  A         ppt_get_transition                        已读取第 1 张幻灯片的切换效果。
+[ ] P-25  B         ppt_get_transition                        已读取第 1 张幻灯片的切换效果。
+[F] P-26  B         ppt_group_shapes                         INTERNAL_ERROR 操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。 | 工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。；写工具返回成功但文件未变化（未落盘）
+[S] P-29  A         ppt_insert_chart_from_excel               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] P-29  B         ppt_insert_chart_from_excel               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] P-27  B         ppt_hide_slide                            已隐藏第 2 张幻灯片。
+[F] P-28  A         ppt_insert_chart                         INTERNAL_ERROR 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误
+[F] P-28  B         ppt_insert_chart                         INTERNAL_ERROR 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误
+[F] P-30  A         ppt_insert_image                          已在第 1 张幻灯片插入图片：image.png。 | 形状数未增加：1
+[ ] P-30  B         ppt_insert_image                          已在第 1 张幻灯片插入图片：image.png。
+[F] P-31  A         ppt_insert_shape                          已在第 1 张幻灯片插入形状 Rectangle 1。 | 形状数未增加：1
+[ ] P-31  B         ppt_insert_shape                          已在第 1 张幻灯片插入形状 Rectangle 7。
+[S] P-34  A         ppt_insert_table_from_excel               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] P-34  B         ppt_insert_table_from_excel               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] P-32  B         ppt_insert_slide                          已插入第 3 张幻灯片。
+[ ] P-33  A         ppt_insert_table                          已在第 1 张幻灯片插入 2×2 表格。
+[ ] P-33  B         ppt_insert_table                          已在第 1 张幻灯片插入 2×2 表格。
+[F] P-35  A         ppt_insert_text                           已向第 1 张幻灯片插入文本。 | 形状数未增加：1
+[ ] P-35  B         ppt_insert_text                           已向第 1 张幻灯片插入文本。
+[ ] P-36  A         ppt_list_animations                       第 1 张幻灯片共有 0 个动画。
+[ ] P-36  B         ppt_list_animations                       第 1 张幻灯片共有 2 个动画。
+[ ] P-37  A         ppt_list_layouts                          已读取当前演示文稿可用版式，共 1 个。
+[ ] P-37  B         ppt_list_layouts                          已读取当前演示文稿可用版式，共 10 个。
+[ ] P-38  A         ppt_list_shapes                           第 1 张幻灯片共有 0 个形状。
+[ ] P-38  B         ppt_list_shapes                           第 1 张幻灯片共有 4 个形状。
+[ ] P-39  A         ppt_list_themes                           工作目录共有 1 个 .thmx 主题文件。
+[ ] P-39  B         ppt_list_themes                           工作目录共有 1 个 .thmx 主题文件。
+[ ] P-40  B         ppt_move_resize_shape                     已调整第 1 张幻灯片形状 Picture 2 的位置/尺寸。
+[ ] P-41  B         ppt_move_slide                            已将第 2 张幻灯片移动到第 1 张。
+[ ] P-42  B         ppt_reorder_slides                        已按指定顺序重排 2 张幻灯片。
+[ ] P-43  B         ppt_replace_image                         已替换第 1 张幻灯片上的图片 Picture 2。
+[ ] P-44  B         ppt_set_bullet                            已对第 1 张幻灯片的 1 个文本框应用段落设置。
+[ ] P-45  B         ppt_set_image_format                      已设置第 1 张幻灯片图片 Picture 2 的格式。
+[ ] P-46  B         ppt_set_paragraph                         已对第 1 张幻灯片的 1 个文本框应用段落设置。
+[ ] P-47  B         ppt_set_shape_format                      已修改第 1 张幻灯片上的形状 Rectangle 3（1 项属性）。
+[ ] P-48  B         ppt_set_shape_text                        已修改第 1 张幻灯片形状 Rectangle 3 的文字。
+[ ] P-50  B         ppt_set_slide_size                        已把页面尺寸设置为 16:9（960×540 磅）。
+[ ] P-49  B         ppt_set_slide_layout                      已将第 1 张幻灯片版式设置为 标题幻灯片。
+[ ] P-51  B         ppt_set_table_cell                        已修改第 2 张幻灯片表格的 1 个单元格。
+[F] P-52  B         ppt_set_zorder                            已调整第 1 张幻灯片形状 Picture 2 的层级（3 → 6）。 | 图片未置顶：zOrder=6
+[S] C-01  A         office_activate_document                  工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-01  B         office_activate_document                  工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] C-02  B         office_batch                              office_batch 已完成 1 项命令。
+[ ] C-03  B         office_batch_files                        office_batch_files 已完成 1 项并行作业。
+[S] C-04  A         office_close_document                     工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-04  B         office_close_document                     工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-05  A         office_get_window_info                    工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-05  B         office_get_window_info                    工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] C-06  A         office_list_documents                     活动 worker/文档作业 39 个（running 1，closing 0，exited tombstone 38）；活动 worker 进程 1 个。
+[ ] C-06  B         office_list_documents                     活动 worker/文档作业 39 个（running 1，closing 0，exited tombstone 38）；活动 worker 进程 1 个。
+[S] C-07  A         office_open_document                      工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-07  B         office_open_document                      工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] C-08  A         office_pool_status                        并行调度器状态：队列深度 2，在跑 1，文件锁条目 1，最近错误 30 条。
+[ ] C-08  B         office_pool_status                        并行调度器状态：队列深度 2，在跑 1，文件锁条目 1，最近错误 30 条。
+[S] C-09  A         office_save_all                           工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-09  B         office_save_all                           工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-10  A         office_save_document                      工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-10  B         office_save_document                      工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-11  A         office_screenshot                         工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-11  B         office_screenshot                         工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[G] C-12  A         office_stub_probe                        EXECUTOR_NOT_AVAILABLE 执行器未接入：工具 office_stub_probe 暂无对应执行器（T01 仅提供 stub 占位）。
+[G] C-12  B         office_stub_probe                        EXECUTOR_NOT_AVAILABLE 执行器未接入：工具 office_stub_probe 暂无对应执行器（T01 仅提供 stub 占位）。
+[S] C-13  A         office_undo                               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-13  B         office_undo                               工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-14  A         office_undo_last                          工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-14  B         office_undo_last                          工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-15  A         office_undo_list                          工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[S] C-15  B         office_undo_list                          工具不在当前 tools/list 中（Check.md 6.5 / T11 清理）
+[ ] P-53  B         ppt_ungroup_shapes                        已解开第 1 张幻灯片上的组合，得到 2 个形状。
+[G] X-02  B         office_batch                             INVALID_PARAMS 本批次全部为只读命令，savePolicy 必须为 none；显式传 save 不会产生可保存的写入，已拒绝。
+[ ] X-03  B         office_batch                              office_batch 已完成 1 项命令。
+[ ] P-54  A         ppt_validate_layout                       布局自检完成：检查 1 张幻灯片、共 0 个形状，发现 0 个问题。
+[ ] X-05  B         office_batch                              office_batch 已完成 1 项命令。
+[G] X-04  B         office_batch                             INVALID_PARAMS commands[0].arguments 不允许包含「file」；file/savePolicy/readOnly/openMode 由 office_batch 入口统一提供。
+[ ] P-54  B         ppt_validate_layout                       布局自检完成：检查 1 张幻灯片、共 4 个形状，发现 4 个问题。
+[G] X-01  B         word_insert_text                         INVALID_PARAMS position=cursor 只在 office_batch 同一作业内有效；单工具调用请改用 position=paragraph + paragraphIndex。
+
+==== 汇总 ====
+用例 304：PASS 223 / GATED 13 / FAIL 43 / SKIP 25 / ERROR 0，用时 841.5s
+失败 43 个：
+  - E-11 excel_copy_sheet A: 找不到工作表「Data」。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。；工作表 'DataCopy' 不存在：['Sheet1']
+  - E-12 excel_create_chart A: 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；图表数未增加：0
+  - E-13 excel_create_pivot_table A: 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；工作表 'Pivot' 不存在：['Sheet1']
+  - E-24 excel_export B: 工具「excel_export」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「excel_export」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。；CSV 导出文件缺失或为空：'F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-170021\\E-24-B\\out.csv'
+  - E-25 excel_filter_data B: 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _AutoFilter 方法无效） | 工具返回错误 INVALID_RANGE：目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _AutoFilter 方法无效）
+  - E-47 excel_merge_cells A: 找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。 | 工具返回错误 SHEET_NOT_FOUND：找不到工作表「Data」。如果希望自动创建，请传入 createSheet=true。；所有回读工具均失败；合并区域数为 0：None
+  - E-53 excel_print_setup B: 部分应用：操作已中止；部分改动可能已生效，请先回读确认；不会自动重放。 回滚说明：部分打印设置未生效：orientation：不能设置类 PageSetup 的 Orientation 属性 请先确认打印机可用、工作表未保护，再人工修正。 | 工具返回错误 PARTIAL_APPLY：部分应用：操作已中止；部分改动可能已生效，请先回读确认；不会自动重放。 回滚说明：部分打印设置未生效：orientation：不能设置类 PageSetup 的 Orientation 属性 请先确认打印机可用、工作表未保护，再人工修正。
+  - E-62 excel_remove_duplicates B: 已删除 2 行重复数据：'Data'!A1:C6。 | 去重后行数未减少：9
+  - E-69 excel_sort_data B: 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _Sort 方法无效） | 工具返回错误 INVALID_RANGE：目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x800A03EC；原始信息：类 Range 的 _Sort 方法无效）
+  - E-72 excel_transform_data B: 工具「excel_transform_data」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「excel_transform_data」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。；写工具返回成功但文件未变化（未落盘）
+  - P-02 ppt_add_speaker_notes A: slideIndex 超出范围：2（当前共 1 张；<=0=第一张，1..N=1 基索引）。 | 工具返回错误 INVALID_PARAMS：slideIndex 超出范围：2（当前共 1 张；<=0=第一张，1..N=1 基索引）。；写工具返回成功但文件未变化（未落盘）；所有回读工具均失败
+  - P-07 ppt_clear_slide B: 已清空第 2 张幻灯片，共删除 3 个形状。 | 第 2 页仍有形状：2
+  - P-08 ppt_copy_slide_from_file A: 目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x80048240；原始信息：Slides.InsertFromFile : Integer out of range. 2 is not in FileName's valid range of 0 to 1.） | 工具返回错误 INVALID_RANGE：目标区域无效或超出工作表范围。请检查区域地址（例如 Sheet1!A1:C10）后重试。（HRESULT: 0x80048240；原始信息：Slides.InsertFromFile : Integer out of range. 2 is not in FileName's valid range of 0 to 1.）；写工具返回成功但文件未变化（未落盘）；幻灯片数不是 3：1
+  - P-14 ppt_duplicate_slide A: 已复制第 1 张幻灯片到第 2 张。 | 幻灯片数不是 3：2
+  - P-24 ppt_get_thumbnail A: 已生成第 1 张幻灯片缩略图（640×480）。 | 缩略图未返回 image content
+  - P-24 ppt_get_thumbnail B: 已生成第 1 张幻灯片缩略图（640×360）。 | 缩略图未返回 image content
+  - P-26 ppt_group_shapes B: 操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。 | 工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。；写工具返回成功但文件未变化（未落盘）
+  - P-28 ppt_insert_chart A: 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状
+  - P-28 ppt_insert_chart B: 发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状
+  - P-30 ppt_insert_image A: 已在第 1 张幻灯片插入图片：image.png。 | 形状数未增加：1
+  - P-31 ppt_insert_shape A: 已在第 1 张幻灯片插入形状 Rectangle 1。 | 形状数未增加：1
+  - P-35 ppt_insert_text A: 已向第 1 张幻灯片插入文本。 | 形状数未增加：1
+  - P-52 ppt_set_zorder B: 已调整第 1 张幻灯片形状 Picture 2 的层级（3 → 6）。 | 图片未置顶：zOrder=6
+  - W-02 word_apply_style B: 已将 1 个段落应用样式「标题 1」（请求：Heading1）。 | 段落样式未变为 Heading1：''
+  - W-05 word_cjk_spacing B: 未发现需要补充中西文空格的位置（范围：全文（18 段））；文档未修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+  - W-07 word_comment_add B: 已在第 3 段添加批注 #3。 | comments 未增加：None
+  - W-09 word_comment_resolve B: 工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。） | 工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）；写工具返回成功但文件未变化（未落盘）；批注 1 未标记完成：False
+  - W-13 word_delete_text B: 目标选区为空，未删除任何内容。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）；删除后段落文本未变化
+  - W-20 word_field_update_all B: 已刷新 0 个域和 0 个目录。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+  - W-22 word_find_and_select B: 已选中普通文本（第 2 段，5 字符）。 | 锚点不符合预期：{}
+  - W-31 word_image_layout B: 工具「word_image_layout」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_image_layout」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。；写工具返回成功但文件未变化（未落盘）
+  - W-34 word_insert_equation A: 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。；写工具返回成功但文件未变化（未落盘）
+  - W-34 word_insert_equation B: 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。 | 工具返回错误 CLIPBOARD_DISABLED：工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。；写工具返回成功但文件未变化（未落盘）
+  - W-35 word_insert_image A: 已插入内嵌图片（索引 1，实际 72×48 磅）。 | inlineShapes 未增加：None
+  - W-35 word_insert_image B: 已插入内嵌图片（索引 2，实际 72×48 磅）。 | inlineShapes 未增加：None
+  - W-36 word_insert_table A: 已插入 2×2 表格（索引 1），首行已设为标题行并加粗。 | 表格数未增加：stats=1 list=1
+  - W-40 word_md_export A: 已导出 Markdown：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-170021\W-40-A\out.md（0 字符，0 字节；文档未修改）。 | Markdown 导出文件缺失或为空：'F:\\c#2\\AutoOfficeMCP\\workspace\\_check_runs\\20261109-170021\\W-40-A\\out.md'
+  - W-42 word_normalize_headings B: 未发现可转换的手工编号标题段（范围：全文（18 段），扫描 15 段）。支持：第X章/第X节、一、二、、（一）、1. / 1.2 / 1.2.3 + 空格、1 空格 标题。请先用 word_style_audit 检查候选段落。 | 工具返回错误 INVALID_PARAMS：未发现可转换的手工编号标题段（范围：全文（18 段），扫描 15 段）。支持：第X章/第X节、一、二、、（一）、1. / 1.2 / 1.2.3 + 空格、1 空格 标题。请先用 word_style_audit 检查候选段落。；写工具返回成功但文件未变化（未落盘）
+  - W-44 word_punctuation_normalize B: 未发现需要规范化的中英文标点（范围：全文（18 段））；文档未修改。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+  - W-47 word_rebuild_numbering B: 未检测到自动编号段落，文档未修改。若编号是手工输入的，本工具不会改动。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态） | 写工具返回成功但文件未变化（未落盘）
+  - W-57 word_style_modify B: 样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）
+  - W-59 word_table_add_row_col A: 表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。 | 工具返回错误 INVALID_PARAMS：表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。；写工具返回成功但文件未变化（未落盘）；所有回读工具均失败；表格行数不是 4：None
+  - W-64 word_table_merge_cells A: 表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。 | 工具返回错误 INVALID_PARAMS：表格索引 1 不存在（当前共 0 个表格，1 基）。注意页眉页脚与文本框内的表格不在 doc.Tables 集合。；写工具返回成功但文件未变化（未落盘）；所有回读工具均失败；表格未合并：None
+报告：D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-170021.json
+      D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-170021.md

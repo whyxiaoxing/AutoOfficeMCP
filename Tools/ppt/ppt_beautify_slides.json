@@ -1,13 +1,13 @@
 {
   "id": "ppt_beautify_slides",
   "name": "ppt_beautify_slides",
-  "description": "统一美化幻灯片：设置背景色，并按标题/正文占位符应用字体。theme 对象支持 background、titleFont{name,size,color,bold}、bodyFont{name,size,color,bold}；省略 theme 时使用内置浅色主题。示例：ppt_beautify_slides {\"scope\":\"all\",\"theme\":{\"background\":\"#F7F3EA\",\"titleFont\":{\"name\":\"Microsoft YaHei\",\"size\":30,\"bold\":true,\"color\":\"#7A3E2E\"}}}。",
   "appType": "ppt",
   "category": "样式和动画",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "scope", "type": "string", "required": false, "description": "范围：all（默认）或 current。" },
     { "name": "theme", "type": "object", "required": false, "description": "主题对象：background、titleFont、bodyFont；省略使用内置主题。" },
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "scope=current 时的目标页；-1/省略=当前页，0=第一页，1..N=1 基索引。" }
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "scope=current 时使用：slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" }
   ]
 }

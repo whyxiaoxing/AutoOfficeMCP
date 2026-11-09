@@ -1,0 +1,31 @@
+server tools = 202；夹具 workspace = F:\c#2\AutoOfficeMCP\workspace
+开始执行 21 个用例（parallel=4，run=20261109-171824）
+[ ] W-02  B         word_apply_style                          已将 1 个段落应用样式「标题 1」（请求：Heading1）。
+[F] W-09  B         word_comment_resolve                     INVALID_PARAMS 工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。） | 工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）；写工具返回成功但文件
+[ ] W-07  B         word_comment_add                          已在第 3 段添加批注 #3。
+[ ] W-05  B         word_cjk_spacing                          已在 1 段的 2 个中西文边界插入空格（范围：全文（20 段）），全部回读校验通过。
+[ ] W-13  B         word_delete_text                          已删除全文 252 个字符。
+[G] W-31  B         word_image_layout                        CLIPBOARD_DISABLED 工具「word_image_layout」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。
+[ ] W-20  B         word_field_update_all                     已刷新 0 个域和 0 个目录。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）
+[ ] W-22  B         word_find_and_select                      已选中普通文本（第 2 段，5 字符）。
+[G] W-34  A         word_insert_equation                     CLIPBOARD_DISABLED 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。
+[G] W-34  B         word_insert_equation                     CLIPBOARD_DISABLED 工具「word_insert_equation」依赖 Windows 剪贴板；当前 security.allowClipboard=false，已拒绝执行。多用户进程 worker 模式下请改用不依赖剪贴板的工具，或在受控环境显式放行。
+[ ] W-35  A         word_insert_image                         已插入内嵌图片（索引 1，实际 72×48 磅）。
+[ ] W-35  B         word_insert_image                         已插入内嵌图片（索引 2，实际 72×48 磅）。
+[ ] W-36  A         word_insert_table                         已插入 2×2 表格（索引 1），首行已设为标题行并加粗。
+[ ] W-36  B         word_insert_table                         已插入 2×2 表格（索引 2），首行已设为标题行并加粗。
+[ ] W-40  B         word_md_export                            已导出 Markdown：F:\c#2\AutoOfficeMCP\workspace\_check_runs\20261109-171824\W-40-B\out.md（336 字符，362 字节；文档未修改）。
+[ ] W-42  B         word_normalize_headings                   已将 1 个手工编号段落转换为标题样式（范围：全文（20 段），并尝试把多级编号链接到标题样式）。
+[ ] W-44  B         word_punctuation_normalize                已规范化 1 段的 2 处标点（范围：全文（20 段），mode=auto），全部回读校验通过。
+[ ] W-59  B         word_table_add_row_col                    已为表格 1 增加 1 行、0 列。
+[ ] W-47  B         word_rebuild_numbering                    未检测到自动编号段落，文档未修改。若编号是手工输入的，本工具不会改动。（写后观察未检测到文档内容或目标格式变化；目标可能已经是该状态）
+[F] W-57  B         word_style_modify                        INVALID_PARAMS 样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）
+[ ] W-64  B         word_table_merge_cells                    已合并表格 1 的 (1,1)-(1,2)。合并后行列索引可能变化。
+
+==== 汇总 ====
+用例 21：PASS 16 / GATED 3 / FAIL 2 / SKIP 0 / ERROR 0，用时 98.1s
+失败 2 个：
+  - W-09 word_comment_resolve B: 工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。） | 工具返回错误 INVALID_PARAMS：工具参数无效或缺少必填项。请检查参数名称、类型与取值范围。（HRESULT: 0x800A11FD；原始信息：此命令无效。）；写工具返回成功但文件未变化（未落盘）；批注 1 未标记完成：False
+  - W-57 word_style_modify B: 样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。 | 工具返回错误 INVALID_PARAMS：样式「Normal」不存在。请先用 word_styles_list 查看可用样式名。；写工具返回成功但文件未变化（未落盘）
+报告：D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-171824.json
+      D:\Code\c#\AutoOfficeMCP\tests\all-tools\results\run-20261109-171824.md

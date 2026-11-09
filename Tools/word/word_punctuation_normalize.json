@@ -1,11 +1,22 @@
 {
   "id": "word_punctuation_normalize",
   "name": "word_punctuation_normalize",
-  "description": "把中英文标点规范化为全角/半角，支持限定段落范围并逐项报告变更（段号/偏移/原字符/新字符/上下文）。mode=auto 按相邻中文/英文上下文自动选择；fullwidth 全部转全角；halfwidth 全部转半角。只做 1:1 字符替换以保留原有格式；含图片/域/公式/表格的段落会跳过。示例：word_punctuation_normalize {\"mode\":\"auto\",\"range\":\"all\"}；只处理某段：{\"mode\":\"fullwidth\",\"paragraphIndexes\":[5]}；同时转换引号：{\"normalizeQuotes\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "mode",
       "type": "string",

@@ -1,11 +1,22 @@
 {
   "id": "word_styles_list",
   "name": "word_styles_list",
-  "description": "列出 Word 样式定义：name/type/inUseCount/basedOn，支持 type=paragraph/character/table 过滤；段落按实际段落数、表格按实际表格数、字符样式按 Find 命中的连续运行段数统计。示例：word_styles_list {\"type\":\"paragraph\"}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "type",
       "type": "string",

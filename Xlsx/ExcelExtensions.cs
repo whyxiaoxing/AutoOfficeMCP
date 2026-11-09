@@ -32,7 +32,6 @@ namespace Xlsx
                 { "excel_named_range_manage", ExecuteNamedRangeManage },
                 { "excel_data_validation_manage", ExecuteDataValidationManage },
                 { "excel_table_manage", ExecuteTableManage },
-                { "excel_freeze_and_view", ExecuteFreezeAndView },
                 { "excel_formula_audit", ExecuteFormulaAudit },
                 { "excel_print_setup", ExecutePrintSetup },
                 { "excel_goal_seek", ExecuteGoalSeek },

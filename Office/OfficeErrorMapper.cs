@@ -79,6 +79,7 @@ namespace Office
         public const int WordCollectionMemberNotFound = unchecked((int)0x800A1735);
         public const int WordObjectRequired = unchecked((int)0x800A01A8);
         public const int WordMethodFailed = unchecked((int)0x800A01B6);
+        public const int WordBlockLevelXml = unchecked((int)0x800A11FD);
         public const int VbaIgnore = unchecked((int)0x800AC472);
         public const int VbaProjectNotTrusted = unchecked((int)0x800A9C68);
         public const int Win32FileNotFound = unchecked((int)0x80070002);
@@ -204,6 +205,7 @@ namespace Office
                 case WordCollectionMemberNotFound:
                 case WordObjectRequired:
                 case WordMethodFailed:
+                case WordBlockLevelXml:
                     return OfficeErrorCode.INVALID_PARAMS;
                 case Win32FileNotFound:
                 case Win32PathNotFound:

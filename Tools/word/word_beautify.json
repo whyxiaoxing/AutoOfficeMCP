@@ -1,11 +1,22 @@
 {
   "id": "word_beautify",
   "name": "word_beautify",
-  "description": "文档美化：theme.h1/h2/h3/body 设置 font/size/color/bold/italic/lineSpacing，margins 用厘米（marginsUnit=pt 可改磅）。正文字距/行距按段倒序应用，回读页边距与样式状态。示例：word_beautify {\"theme\":{\"h1\":{\"font\":\"微软雅黑\",\"size\":18},\"body\":{\"size\":12,\"lineSpacing\":1.5}},\"margins\":{\"top\":2.54,\"bottom\":2.54}}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "theme",
       "type": "object",

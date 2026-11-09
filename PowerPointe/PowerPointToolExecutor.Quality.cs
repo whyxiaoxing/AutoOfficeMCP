@@ -28,7 +28,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 int requestedSlideIndex = PowerPointArgumentReader.GetInt(arguments, -1, "slideIndex");
@@ -113,10 +112,6 @@ namespace PowerPointe
                     false,
                     "ppt:" + presentation.Name,
                     data);
-            }
-            finally
-            {
-                ComHelper.Release(presentation);
             }
         }
 

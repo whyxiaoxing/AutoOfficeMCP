@@ -1,11 +1,22 @@
 {
   "id": "word_table_set_col",
   "name": "word_table_set_col",
-  "description": "按行顺序写入整列 values 数组，可设置列字体子集；逐格回读，倒序写入。示例：word_table_set_col {\"tableIndex\":1,\"col\":2,\"values\":[\"90\",\"85\",\"78\"]}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "tableIndex",
       "type": "integer",

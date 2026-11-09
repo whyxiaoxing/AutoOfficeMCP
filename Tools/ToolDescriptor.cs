@@ -15,6 +15,9 @@ namespace AutoOfficeMCP.Tools
         public bool Required { get; set; }
 
         public string Description { get; set; }
+
+        /// <summary>JSON Schema enum 候选值；null 表示不限定取值范围。</summary>
+        public JArray Enum { get; set; }
     }
 
     /// <summary>
@@ -102,8 +105,6 @@ namespace AutoOfficeMCP.Tools
             string category = GetString(root, "category");
             descriptor.Category = string.IsNullOrWhiteSpace(category) ? "未分类" : category.Trim();
 
-            string riskLevel = GetString(root, "riskLevel");
-            descriptor.RiskLevel = NormalizeRiskLevel(riskLevel, descriptor.ToolName);
             descriptor.SourceFile = sourceFile;
 
             JToken parametersToken = root["parameters"];
@@ -148,6 +149,8 @@ namespace AutoOfficeMCP.Tools
                 parameter.Type = NormalizeParameterType(GetString(parameterObject, "type"), descriptor.ToolName, parameterName);
                 parameter.Required = GetBool(parameterObject, "required");
                 parameter.Description = GetString(parameterObject, "description");
+                JArray enumValues = parameterObject["enum"] as JArray;
+                parameter.Enum = enumValues == null ? null : (JArray)enumValues.DeepClone();
                 descriptor.Parameters.Add(parameter);
             }
 
@@ -166,6 +169,10 @@ namespace AutoOfficeMCP.Tools
                 if (!string.IsNullOrWhiteSpace(parameter.Description))
                 {
                     property["description"] = parameter.Description;
+                }
+                if (parameter.Enum != null && parameter.Enum.Count > 0)
+                {
+                    property["enum"] = parameter.Enum.DeepClone();
                 }
                 properties[parameter.Name] = property;
                 if (parameter.Required)
@@ -202,27 +209,6 @@ namespace AutoOfficeMCP.Tools
             Console.Error.WriteLine("工具 " + toolName + " 参数 " + parameterName + " 的类型 \"" + rawType
                                     + "\" 不在 MCP 白名单内，已按 string 处理。");
             return "string";
-        }
-
-        /// <summary>
-        /// riskLevel 兼容参考项目的 safe，并统一为 low|medium|high。
-        /// 未知值按 medium 处理，避免误把高危工具静默降级。
-        /// </summary>
-        private static string NormalizeRiskLevel(string rawRiskLevel, string toolName)
-        {
-            string normalized = (rawRiskLevel ?? string.Empty).Trim().ToLowerInvariant();
-            if (normalized == "safe")
-            {
-                return "low";
-            }
-            if (normalized == "low" || normalized == "medium" || normalized == "high")
-            {
-                return normalized;
-            }
-
-            Console.Error.WriteLine("工具 " + toolName + " 的 riskLevel \"" + rawRiskLevel +
-                                    "\" 无法识别，按 medium 处理。");
-            return "medium";
         }
 
         private static string GetString(JObject root, string propertyName)

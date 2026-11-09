@@ -601,7 +601,6 @@ namespace Xlsx
                         if (!converged)
                         {
                             return OperationResult.PartialApplied(
-                                changed ? 1 : 0,
                                 "单变量求解未收敛；变量单元格可能已改变。请检查目标公式/初始值，" +
                                 "或使用返回的 undoUnits 恢复变量单元格。",
                                 observation,
@@ -833,10 +832,9 @@ namespace Xlsx
                         "工作表重命名属于结构变更，区域快照无法撤销。");
                     Observation partialObservation = Observation.Create(
                         "batch_rename_sheets",
-                        "批量重命名中途失败：已完成 " + applied.Count + " 个。",
+                        "批量重命名中途失败，部分工作表可能已重命名。",
                         applied.Count > 0);
                     return OperationResult.PartialApplied(
-                        applied.Count,
                         "重命名失败：" + ex.Message +
                         "。已重命名的工作表不会自动回滚，请按 applied 清单人工改回。",
                         partialObservation,

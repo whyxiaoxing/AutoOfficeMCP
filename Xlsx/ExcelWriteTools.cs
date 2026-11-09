@@ -119,6 +119,7 @@ namespace Xlsx
 
                     JObject data = new JObject();
                     data["sheet"] = context.SheetName;
+                    data["sheetDefaulted"] = context.SheetDefaulted;
                     data["address"] = writeAddress;
                     data["rows"] = rows;
                     data["columns"] = columns;
@@ -165,10 +166,11 @@ namespace Xlsx
                 return Fail(OfficeErrorCode.INVALID_PARAMS, "缺少 formula 或 operations 参数。");
             }
 
-            string baseSheet = ResolveBaseSheetName(application, targetAddress);
+            bool sheetDefaulted;
+            string baseSheet = ResolveBaseSheetName(application, targetAddress, out sheetDefaulted);
             if (string.IsNullOrWhiteSpace(baseSheet))
             {
-                return Fail(OfficeErrorCode.DOC_NOT_OPEN, "当前没有活动工作表。");
+                return Fail(OfficeErrorCode.DOC_NOT_OPEN, "未找到可用的工作表。");
             }
 
             if (operations == null || operations.Count == 0)
@@ -177,20 +179,23 @@ namespace Xlsx
                 single["range"] = targetAddress;
                 single["formula"] = formula;
                 single["fillDown"] = fillDown;
-                return ApplyFormulaBatch(application, baseSheet, new JArray(single), fillDown);
+                return ApplyFormulaBatch(application, baseSheet, sheetDefaulted, new JArray(single), fillDown);
             }
 
-            return ApplyFormulaBatch(application, baseSheet, operations, fillDown);
+            return ApplyFormulaBatch(application, baseSheet, sheetDefaulted, operations, fillDown);
         }
 
         private static OperationResult ApplyFormulaBatch(
             Excel.Application application,
             string baseSheet,
+            bool sheetDefaulted,
             JArray operations,
             bool defaultFillDown)
         {
             Observation observation = Observation.Create("apply_formula", "已应用 Excel 公式。", false);
             JObject data = new JObject();
+            data["sheet"] = baseSheet;
+            data["sheetDefaulted"] = sheetDefaulted;
             JArray applied = new JArray();
             int succeeded = 0;
             string lastError = string.Empty;
@@ -235,7 +240,6 @@ namespace Xlsx
             }
 
             data["operations"] = applied;
-            data["succeededCount"] = succeeded;
             data["fillDown"] = defaultFillDown;
             observation.Changed = succeeded > 0;
             observation.Summary = "已应用 " + succeeded.ToString(CultureInfo.InvariantCulture) + " 个公式操作。";
@@ -259,8 +263,7 @@ namespace Xlsx
             }
 
             return OperationResult.PartialApplied(
-                succeeded,
-                "前 " + succeeded + " 个公式已生效，后续操作失败：" + lastError +
+                "公式应用中途失败，部分公式可能已生效；" + lastError +
                 " 请使用返回的 undoUnits 撤销已执行部分，或人工核对后重试。",
                 observation,
                 data);
@@ -566,29 +569,31 @@ namespace Xlsx
             }
         }
 
-        private static string ResolveBaseSheetName(Excel.Application application, string targetAddress)
+        private static string ResolveBaseSheetName(
+            Excel.Application application,
+            string targetAddress,
+            out bool sheetDefaulted)
         {
             string sheetName;
             string local;
             RangeResolver.SplitAddress(targetAddress ?? string.Empty, out sheetName, out local);
-            if (!string.IsNullOrWhiteSpace(sheetName))
+            sheetDefaulted = string.IsNullOrWhiteSpace(sheetName);
+            if (!sheetDefaulted)
             {
                 return sheetName;
             }
-            object active = application.ActiveSheet;
-            Excel.Worksheet worksheet = active as Excel.Worksheet;
-            if (worksheet == null)
-            {
-                ComHelper.Release(active);
-                return string.Empty;
-            }
+
+            // P0：未显式指定工作表时固定使用第一张表，不读取用户当前 Sheet。
+            Excel.Workbook workbook = ExcelComSupport.RequireActiveWorkbook(application);
+            Excel.Worksheet worksheet = null;
             try
             {
+                worksheet = ExcelComSupport.FirstWorksheet(workbook);
                 return worksheet.Name;
             }
             finally
             {
-                ComHelper.Release(worksheet);
+                ComHelper.Release(worksheet, workbook);
             }
         }
 

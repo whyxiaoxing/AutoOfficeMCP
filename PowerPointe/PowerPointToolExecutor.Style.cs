@@ -48,7 +48,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -157,7 +157,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(sequence, timeline, shapes, slide, presentation);
+                ComHelper.Release(sequence, timeline, shapes, slide);
             }
         }
 
@@ -272,7 +272,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, slides, presentation);
+                ComHelper.Release(slide, slides);
             }
         }
 
@@ -343,7 +343,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slides, presentation);
+                ComHelper.Release(slides);
             }
         }
 
@@ -426,7 +426,6 @@ namespace PowerPointe
             JObject arguments)
         {
             PowerPoint.Presentation presentation = null;
-            try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 string themeFile = PowerPointArgumentReader.GetTrimmedString(arguments, "themeFile");
@@ -459,10 +458,6 @@ namespace PowerPointe
                 return Fail(
                     OfficeErrorCode.INVALID_PARAMS,
                     "需要 themeFile 或 themeName 参数。");
-            }
-            finally
-            {
-                ComHelper.Release(presentation);
             }
         }
     }

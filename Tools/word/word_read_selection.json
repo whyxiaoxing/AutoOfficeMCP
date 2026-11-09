@@ -1,9 +1,21 @@
 {
   "id": "word_read_selection",
   "name": "word_read_selection",
-  "description": "读取当前选区纯文本、字符边界、所在段号、选区格式，返回 boundaryDescription。示例：word_read_selection {}",
   "appType": "word",
   "category": "read",
-  "riskLevel": "low",
-  "parameters": []
+  "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    }
+  ]
 }

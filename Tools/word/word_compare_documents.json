@@ -1,16 +1,27 @@
 {
   "id": "word_compare_documents",
   "name": "word_compare_documents",
-  "description": "用 Word CompareDocuments 比较原始/修订文档，生成修订对比稿并保存到 outputPath；原始/修订文档只读临时打开，当前活动文档不修改。覆盖已有文件需 confirm=true。示例：word_compare_documents {\"originalPath\":\"C:\\\\a.docx\",\"revisedPath\":\"C:\\\\b.docx\",\"outputPath\":\"C:\\\\diff.docx\",\"confirm\":true}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": false,
+      "description": "目标 Word 文档路径，与 originalPath 二选一：传 file 时作为路由/文件锁键；省略 file 时回退 originalPath（旧调用兼容）；本工具为 toolManaged，由工具自行打开/关闭文档。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "固定 none：本工具为 toolManaged，自行保存 outputPath；worker 不预打开文档、不代为保存。"
+    },
     {
       "name": "originalPath",
       "type": "string",
-      "required": true,
-      "description": "原始文档路径。"
+      "required": false,
+      "description": "原始文档路径；与 file 二选一，至少提供一个；省略 file 时本字段也作为路由/锁键。"
     },
     {
       "name": "revisedPath",

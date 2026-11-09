@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
@@ -579,6 +580,8 @@ namespace Office.WordTools
                     "headingOffset 允许 -5 到 5，收到 " + headingOffset + "。");
             }
             bool applyStyles = args.GetOptionalBool("applyStyles", true);
+            bool allowTableAnchor = args.GetOptionalBool("allowTableAnchor", false);
+            bool autoResolveTableAnchor = args.GetOptionalBool("autoResolveTableAnchor", false);
 
             JArray warnings = new JArray();
             List<MarkdownParagraph> blocks = ParseMarkdown(markdown, warnings);
@@ -589,6 +592,11 @@ namespace Office.WordTools
                     "Markdown 解析后没有可导入的段落。支持 # 标题、- 列表、1. 列表、普通段落；" +
                     "表格行会按制表符文本导入。");
             }
+
+            int effectiveParagraphIndex = paragraphIndex;
+            bool anchorInTable = false;
+            int anchorResolvedFrom = 0;
+            int anchorResolvedTo = 0;
 
             return RunWriteTool(
                 application,
@@ -607,8 +615,58 @@ namespace Office.WordTools
                     if (position == "paragraph")
                     {
                         WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
-                        return WordWriteTargets.Paragraph(
-                            document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                        Word.Paragraph anchorParagraph = null;
+                        try
+                        {
+                            anchorParagraph = WordComUtil.GetParagraph(document, paragraphIndex);
+                            int tableIndex;
+                            int row;
+                            int col;
+                            if (WordComUtil.IsParagraphInTable(
+                                    anchorParagraph, out tableIndex, out row, out col))
+                            {
+                                if (autoResolveTableAnchor)
+                                {
+                                    anchorResolvedFrom = paragraphIndex;
+                                    anchorResolvedTo = ResolveParagraphBeforeTable(
+                                        document, tableIndex);
+                                    if (anchorResolvedTo <= 0)
+                                    {
+                                        throw WordArguments.Invalid(
+                                            "该段（第 " + paragraphIndex + " 段）位于表格单元格（表 " +
+                                            tableIndex + " 第 " + row + " 行第 " + col +
+                                            " 列），且未能找到表格前的正文段作为替代锚点。" +
+                                            "请手动改用表格前的正文段；如需强制写入单元格，请传 allowTableAnchor=true。");
+                                    }
+                                    WordExtensionsUtil.AddWarning(
+                                        warnings,
+                                        "锚点第 " + paragraphIndex +
+                                        " 段位于表格单元格（表 " + tableIndex + " 第 " + row +
+                                        " 行第 " + col + " 列），已自动改为表格前最近的正文段第 " +
+                                        anchorResolvedTo + " 段。");
+                                    effectiveParagraphIndex = anchorResolvedTo;
+                                }
+                                else if (!allowTableAnchor)
+                                {
+                                    throw WordArguments.Invalid(
+                                        "该段（第 " + paragraphIndex + " 段）位于表格单元格（表 " +
+                                        tableIndex + " 第 " + row + " 行第 " + col +
+                                        " 列），不能作为正文插入锚点。" +
+                                        "表题应插入表格前的正文段；如需强制写入单元格，请传 allowTableAnchor=true。");
+                                }
+                                else
+                                {
+                                    anchorInTable = true;
+                                }
+                            }
+                            return WordWriteTargets.Paragraph(
+                                document, effectiveParagraphIndex,
+                                "Word:Paragraph:" + effectiveParagraphIndex, true);
+                        }
+                        finally
+                        {
+                            ComHelper.Release(anchorParagraph);
+                        }
                     }
                     return WordWriteTargets.Cursor(application);
                 },
@@ -618,7 +676,16 @@ namespace Office.WordTools
                     try
                     {
                         int insertionStart = target.Start;
-                        bool needsLeadingBreak = position == "cursor" || position == "paragraph";
+                        // 段落标记规则（DEBUG §5.0）：
+                        // end：最后一段非空时先补一个前导 \r，最后一个 block 不带尾 \r；
+                        //      最后一段已为空时不补前导 \r，最后一块仍带尾 \r 以保留原有空段
+                        //      （否则该空段会被最后一个 block 复用，段数少 1）；
+                        // cursor：插前导 \r，所有 block 带尾 \r；
+                        // paragraph/start：不插前导 \r，所有 block（含最后一块）带尾 \r。
+                        bool lastParagraphNonEmpty = position == "end" &&
+                                                     IsLastParagraphNonEmpty(document);
+                        bool needsLeadingBreak = position == "cursor" ||
+                                                 (position == "end" && lastParagraphNonEmpty);
                         if (needsLeadingBreak)
                         {
                             insertion = WordComUtil.CreateRange(
@@ -630,10 +697,16 @@ namespace Office.WordTools
                         }
 
                         StringBuilder textBuilder = new StringBuilder();
-                        foreach (MarkdownParagraph block in blocks)
+                        for (int blockIndex = 0; blockIndex < blocks.Count; blockIndex++)
                         {
-                            textBuilder.Append(block.PlainText);
-                            textBuilder.Append('\r');
+                            textBuilder.Append(blocks[blockIndex].PlainText);
+                            bool appendTrailingBreak = position != "end" ||
+                                                       blockIndex < blocks.Count - 1 ||
+                                                       !lastParagraphNonEmpty;
+                            if (appendTrailingBreak)
+                            {
+                                textBuilder.Append('\r');
+                            }
                         }
                         string insertedText = textBuilder.ToString();
                         insertion = WordComUtil.CreateRange(
@@ -641,8 +714,9 @@ namespace Office.WordTools
                         insertion.InsertAfter(insertedText);
                         int insertedEnd = insertionStart + insertedText.Length;
 
-                        List<int> insertedParagraphIndexes = FindInsertedParagraphIndexes(
-                            document, insertionStart, insertedEnd);
+                        InsertedParagraphScanResult scan = FindInsertedParagraphIndexes(
+                            document, insertionStart, insertedEnd, blocks);
+                        List<int> insertedParagraphIndexes = scan.ParagraphIndexes;
                         JArray appliedHeadings = new JArray();
                         JArray appliedLists = new JArray();
                         JArray failures = new JArray();
@@ -662,8 +736,8 @@ namespace Office.WordTools
                             {
                                 paragraph = WordComUtil.GetParagraph(document, paragraphNumber);
                                 range = paragraph.Range;
-                                string actualText = WordExtensionsUtil.ReadParagraphText(paragraph);
-                                if (string.Equals(actualText, block.PlainText, StringComparison.Ordinal))
+                                string mismatchReason;
+                                if (!scan.MismatchReasons.TryGetValue(index, out mismatchReason))
                                 {
                                     paragraphsVerified++;
                                 }
@@ -673,10 +747,7 @@ namespace Office.WordTools
                                     {
                                         { "blockIndex", index + 1 },
                                         { "paragraphIndex", paragraphNumber },
-                                        { "reason", "插入后回读文本不一致；预期「" +
-                                                    WordExtensionsUtil.Preview(block.PlainText, 80) +
-                                                    "」，实际「" +
-                                                    WordExtensionsUtil.Preview(actualText, 80) + "」" }
+                                        { "reason", mismatchReason }
                                     });
                                 }
 
@@ -764,7 +835,16 @@ namespace Office.WordTools
 
                         JObject data = new JObject();
                         data["position"] = position;
-                        data["paragraphIndex"] = paragraphIndex > 0 ? paragraphIndex : 0;
+                        data["paragraphIndex"] = effectiveParagraphIndex > 0
+                            ? effectiveParagraphIndex
+                            : 0;
+                        data["requestedParagraphIndex"] =
+                            paragraphIndex > 0 ? paragraphIndex : 0;
+                        data["anchorInTable"] = anchorInTable;
+                        data["anchorResolvedFrom"] = anchorResolvedFrom;
+                        data["anchorResolvedTo"] = anchorResolvedTo;
+                        data["allowTableAnchor"] = allowTableAnchor;
+                        data["autoResolveTableAnchor"] = autoResolveTableAnchor;
                         data["blockCount"] = blocks.Count;
                         data["insertedParagraphs"] = insertedParagraphIndexes.Count;
                         data["paragraphsVerified"] = paragraphsVerified;
@@ -818,17 +898,35 @@ namespace Office.WordTools
                 });
         }
 
-        private static List<int> FindInsertedParagraphIndexes(
+        /// <summary>
+        /// 确定性定位插入的段落：从插入起点扫描文档段落，取第一个 Start >= insertedStart
+        /// 的段落，再连续取 blocks.Count 个段落（Start 必须小于 insertedEnd），
+        /// 并用 block.PlainText 与实际文本逐段校验。右边界使用 >= insertedEnd，
+        /// 这样 position=paragraph 时起始位置恰为 insertedEnd 的锚点段不会被误算。
+        /// </summary>
+        private static InsertedParagraphScanResult FindInsertedParagraphIndexes(
             Word.Document document,
             int insertedStart,
-            int insertedEnd)
+            int insertedEnd,
+            IList<MarkdownParagraph> blocks)
         {
-            List<int> result = new List<int>();
+            InsertedParagraphScanResult result = new InsertedParagraphScanResult();
+            if (document == null || blocks == null || blocks.Count == 0)
+            {
+                return result;
+            }
+
             Word.Paragraphs paragraphs = null;
             try
             {
                 paragraphs = document.Paragraphs;
                 int count = paragraphs == null ? 0 : paragraphs.Count;
+                if (count == 0)
+                {
+                    return result;
+                }
+
+                int firstIndex = 0;
                 for (int index = 1; index <= count; index++)
                 {
                     Word.Paragraph paragraph = null;
@@ -837,14 +935,47 @@ namespace Office.WordTools
                     {
                         paragraph = paragraphs[index];
                         range = paragraph.Range;
-                        if (range.Start < insertedStart || range.Start >= insertedEnd + 1)
+                        if (range.Start >= insertedStart)
                         {
-                            continue;
+                            firstIndex = index;
+                            break;
                         }
-                        string text = WordExtensionsUtil.ReadParagraphText(paragraph);
-                        if (text.Length > 0)
+                    }
+                    finally
+                    {
+                        ComHelper.Release(range, paragraph);
+                    }
+                }
+                if (firstIndex == 0)
+                {
+                    return result;
+                }
+
+                int blockCount = Math.Min(blocks.Count, count - firstIndex + 1);
+                for (int offset = 0; offset < blockCount; offset++)
+                {
+                    int paragraphIndex = firstIndex + offset;
+                    Word.Paragraph paragraph = null;
+                    Word.Range range = null;
+                    try
+                    {
+                        paragraph = paragraphs[paragraphIndex];
+                        range = paragraph.Range;
+                        if (range.Start >= insertedEnd)
                         {
-                            result.Add(index);
+                            break;
+                        }
+
+                        result.ParagraphIndexes.Add(paragraphIndex);
+                        string actualText = WordExtensionsUtil.ReadParagraphText(paragraph);
+                        string expectedText = blocks[offset].PlainText ?? string.Empty;
+                        if (!string.Equals(actualText, expectedText, StringComparison.Ordinal))
+                        {
+                            result.MismatchReasons[offset] =
+                                "插入后回读文本不一致；预期「" +
+                                WordExtensionsUtil.Preview(expectedText, 80) +
+                                "」，实际「" +
+                                WordExtensionsUtil.Preview(actualText, 80) + "」";
                         }
                     }
                     finally
@@ -858,6 +989,73 @@ namespace Office.WordTools
                 ComHelper.Release(paragraphs);
             }
             return result;
+        }
+
+        /// <summary>position=end 时判断最后一段是否已有正文（决定是否插入前导段落标记）。</summary>
+        private static bool IsLastParagraphNonEmpty(Word.Document document)
+        {
+            Word.Paragraphs paragraphs = null;
+            Word.Paragraph paragraph = null;
+            Word.Range range = null;
+            try
+            {
+                paragraphs = document.Paragraphs;
+                int count = paragraphs == null ? 0 : paragraphs.Count;
+                if (count == 0)
+                {
+                    return false;
+                }
+                paragraph = paragraphs[count];
+                range = paragraph.Range;
+                return WordComUtil.CleanParagraphText(range.Text).Length > 0;
+            }
+            finally
+            {
+                ComHelper.Release(range, paragraph, paragraphs);
+            }
+        }
+
+        /// <summary>
+        /// autoResolveTableAnchor=true 时，把表格单元格锚点解析为表格前最近的非表格段落，
+        /// 返回 1 基段号；找不到时返回 0。
+        /// </summary>
+        private static int ResolveParagraphBeforeTable(Word.Document document, int tableIndex)
+        {
+            Word.Table table = null;
+            Word.Range tableRange = null;
+            try
+            {
+                table = WordComUtil.GetTable(document, tableIndex);
+                tableRange = table.Range;
+                int candidate = WordComUtil.FindParagraphIndexAt(
+                    document, Math.Max(0, tableRange.Start - 1));
+                while (candidate >= 1)
+                {
+                    Word.Paragraph paragraph = null;
+                    try
+                    {
+                        paragraph = WordComUtil.GetParagraph(document, candidate);
+                        int nestedTableIndex;
+                        int row;
+                        int col;
+                        if (!WordComUtil.IsParagraphInTable(
+                                paragraph, out nestedTableIndex, out row, out col))
+                        {
+                            return candidate;
+                        }
+                    }
+                    finally
+                    {
+                        ComHelper.Release(paragraph);
+                    }
+                    candidate--;
+                }
+                return 0;
+            }
+            finally
+            {
+                ComHelper.Release(tableRange, table);
+            }
         }
 
         private static string ApplyMarkdownListFormat(
@@ -1292,6 +1490,20 @@ namespace Office.WordTools
             buffer.Length = 0;
         }
 
+        /// <summary>插入段落的确定性定位结果：段号列表 + 按 block 下标记录的校验失败原因。</summary>
+        private sealed class InsertedParagraphScanResult
+        {
+            public List<int> ParagraphIndexes { get; private set; }
+
+            public Dictionary<int, string> MismatchReasons { get; private set; }
+
+            public InsertedParagraphScanResult()
+            {
+                ParagraphIndexes = new List<int>();
+                MismatchReasons = new Dictionary<int, string>();
+            }
+        }
+
         private sealed class MarkdownParagraph
         {
             public string Kind { get; set; }
@@ -1690,6 +1902,11 @@ namespace Office.WordTools
                         "position=paragraph 时必须提供 paragraphIndex（1 基），收到 " +
                         paragraphIndex + "。");
                 }
+                bool autoAdjustAnchor = args.GetOptionalBool("autoAdjustAnchor", true);
+                int effectiveParagraphIndex = paragraphIndex;
+                int adjustedFrom = 0;
+                int adjustedTo = 0;
+                string anchorStructure = string.Empty;
                 return RunWriteTool(
                     application,
                     WordExtensionsToolNames.SectionManage,
@@ -1707,8 +1924,43 @@ namespace Office.WordTools
                         if (position == "paragraph")
                         {
                             WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
-                            return WordWriteTargets.Paragraph(
-                                document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                            Word.Paragraph anchorParagraph = null;
+                            try
+                            {
+                                anchorParagraph = WordComUtil.GetParagraph(
+                                    document, paragraphIndex);
+                                string structure = DetectSectionAnchorStructure(
+                                    document, anchorParagraph);
+                                if (!string.IsNullOrEmpty(structure))
+                                {
+                                    anchorStructure = structure;
+                                    if (!autoAdjustAnchor)
+                                    {
+                                        throw WordArguments.Invalid(
+                                            "第 " + paragraphIndex + " 段位于" + structure +
+                                            "内，不能在其前方插入分节符。请改用标题前一个空段作为插入锚点，" +
+                                            "或传 autoAdjustAnchor=true 自动寻找最近的空段。");
+                                    }
+                                    adjustedFrom = paragraphIndex;
+                                    adjustedTo = FindNearestValidEmptyParagraph(
+                                        document, paragraphIndex);
+                                    if (adjustedTo <= 0)
+                                    {
+                                        throw WordArguments.Invalid(
+                                            "第 " + paragraphIndex + " 段位于" + structure +
+                                            "内，且附近没有可作为锚点的空段。请改用标题前一个空段作为插入锚点，" +
+                                            "或先手动插入一个空段后重试。");
+                                    }
+                                    effectiveParagraphIndex = adjustedTo;
+                                }
+                                return WordWriteTargets.Paragraph(
+                                    document, effectiveParagraphIndex,
+                                    "Word:Paragraph:" + effectiveParagraphIndex, true);
+                            }
+                            finally
+                            {
+                                ComHelper.Release(anchorParagraph);
+                            }
                         }
                         return WordWriteTargets.Cursor(application);
                     },
@@ -1721,12 +1973,45 @@ namespace Office.WordTools
                             int beforeCount = WordExtensionsUtilCountSections(document);
                             range = WordComUtil.CreateRange(document, target.Start, target.Start);
                             object breakType = Word.WdBreakType.wdSectionBreakNextPage;
-                            range.InsertBreak(ref breakType);
+                            try
+                            {
+                                range.InsertBreak(ref breakType);
+                            }
+                            catch (COMException ex)
+                            {
+                                string hresult = "0x" + ex.HResult.ToString(
+                                    "X8", CultureInfo.InvariantCulture);
+                                JObject failureData = new JObject();
+                                failureData["action"] = "insert";
+                                failureData["position"] = position;
+                                failureData["paragraphIndex"] = effectiveParagraphIndex;
+                                failureData["requestedParagraphIndex"] = paragraphIndex;
+                                failureData["autoAdjustAnchor"] = autoAdjustAnchor;
+                                failureData["adjustedFrom"] = adjustedFrom;
+                                failureData["adjustedTo"] = adjustedTo;
+                                failureData["anchorStructure"] = anchorStructure;
+                                return WordWriteResult.Fail(
+                                    OfficeErrorCode.INVALID_PARAMS,
+                                    "在第 " + effectiveParagraphIndex +
+                                    " 段插入分节符失败：HRESULT " + hresult + "；" +
+                                    (string.IsNullOrEmpty(ex.Message)
+                                        ? "Word 拒绝该插入位置"
+                                        : ex.Message.Trim()) +
+                                    "。请改用标题前一个空段作为锚点，" +
+                                    "或传 autoAdjustAnchor=true 自动调整锚点后重试。",
+                                    failureData,
+                                    false);
+                            }
                             int afterCount = WordExtensionsUtilCountSections(document);
                             JObject data = new JObject();
                             data["action"] = "insert";
                             data["position"] = position;
-                            data["paragraphIndex"] = paragraphIndex;
+                            data["paragraphIndex"] = effectiveParagraphIndex;
+                            data["requestedParagraphIndex"] = paragraphIndex;
+                            data["autoAdjustAnchor"] = autoAdjustAnchor;
+                            data["adjustedFrom"] = adjustedFrom;
+                            data["adjustedTo"] = adjustedTo;
+                            data["anchorStructure"] = anchorStructure;
                             data["breakType"] = "wdSectionBreakNextPage";
                             data["sectionCountBefore"] = beforeCount;
                             data["sectionCountAfter"] = afterCount;
@@ -1740,9 +2025,13 @@ namespace Office.WordTools
                                     data,
                                     false);
                             }
+                            string adjustNote = adjustedFrom > 0
+                                ? "；原锚点第 " + adjustedFrom + " 段位于" + anchorStructure +
+                                  "内，已自动改用最近的空段第 " + adjustedTo + " 段"
+                                : string.Empty;
                             return WordWriteResult.Ok(
-                                "已在 " + target.Label + " 插入下一页分节符（节数 " +
-                                beforeCount + "→" + afterCount + "）。",
+                                "已在第 " + effectiveParagraphIndex + " 段前插入下一页分节符（节数 " +
+                                beforeCount + "→" + afterCount + "）" + adjustNote + "。",
                                 data,
                                 true).AddTargetRef("Word:Section:" + afterCount);
                         }
@@ -2034,6 +2323,186 @@ namespace Office.WordTools
                 return centimeters.Value * WordFormatUtil.PointsPerCentimeter;
             }
             return null;
+        }
+
+        /// <summary>
+        /// 检测分节符锚点所在的结构类型；返回空字符串表示可作为普通正文锚点。
+        /// 覆盖表格单元格、TOC 范围、块级 XML、内容控件与 TOC 域（对应 BUG-15 的 0x800A11FD）。
+        /// </summary>
+        private static string DetectSectionAnchorStructure(
+            Word.Document document,
+            Word.Paragraph paragraph)
+        {
+            Word.Range range = null;
+            Word.TablesOfContents contents = null;
+            Word.XMLNodes xmlNodes = null;
+            Word.ContentControls contentControls = null;
+            Word.Fields fields = null;
+            try
+            {
+                range = paragraph.Range;
+
+                bool inTable;
+                try
+                {
+                    inTable = Convert.ToBoolean(
+                        range.Information[Word.WdInformation.wdWithInTable]);
+                }
+                catch (Exception)
+                {
+                    inTable = false;
+                }
+                if (inTable)
+                {
+                    return "表格单元格";
+                }
+
+                try
+                {
+                    contents = document.TablesOfContents;
+                    int contentCount = contents == null ? 0 : contents.Count;
+                    for (int index = 1; index <= contentCount; index++)
+                    {
+                        Word.TableOfContents toc = null;
+                        Word.Range tocRange = null;
+                        try
+                        {
+                            toc = contents[index];
+                            tocRange = toc.Range;
+                            bool inToc;
+                            try
+                            {
+                                inToc = range.InRange(tocRange);
+                            }
+                            catch (Exception)
+                            {
+                                inToc = range.Start >= tocRange.Start &&
+                                        range.End <= tocRange.End;
+                            }
+                            if (inToc)
+                            {
+                                return "目录（TOC）域范围";
+                            }
+                        }
+                        finally
+                        {
+                            ComHelper.Release(tocRange, toc);
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // 部分文档没有 TOC 集合；忽略并继续检查其他结构。
+                }
+
+                try
+                {
+                    xmlNodes = range.XMLNodes;
+                    if (xmlNodes != null && xmlNodes.Count > 0)
+                    {
+                        return "块级 XML 元素";
+                    }
+                }
+                catch (Exception)
+                {
+                    // XMLNodes 在该位置不可读时按普通正文处理。
+                }
+
+                try
+                {
+                    contentControls = range.ContentControls;
+                    if (contentControls != null && contentControls.Count > 0)
+                    {
+                        return "内容控件";
+                    }
+                }
+                catch (Exception)
+                {
+                    // ContentControls 在该位置不可读时按普通正文处理。
+                }
+
+                try
+                {
+                    fields = range.Fields;
+                    int fieldCount = fields == null ? 0 : fields.Count;
+                    for (int index = 1; index <= fieldCount; index++)
+                    {
+                        Word.Field field = null;
+                        try
+                        {
+                            field = fields[index];
+                            if (field.Type == Word.WdFieldType.wdFieldTOC)
+                            {
+                                return "目录（TOC）域";
+                            }
+                        }
+                        finally
+                        {
+                            ComHelper.Release(field);
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fields 在该位置不可读时按普通正文处理。
+                }
+
+                return string.Empty;
+            }
+            finally
+            {
+                ComHelper.Release(fields, contentControls, xmlNodes, contents, range);
+            }
+        }
+
+        /// <summary>
+        /// autoAdjustAnchor=true 时从锚点段开始按距离递增双向查找最近的有效空段：
+        /// 优先向前（段号更小），其次向后；找不到返回 0。
+        /// </summary>
+        private static int FindNearestValidEmptyParagraph(
+            Word.Document document,
+            int fromParagraphIndex)
+        {
+            int count = WordComUtil.GetParagraphCount(document);
+            for (int distance = 1; distance <= count; distance++)
+            {
+                int before = fromParagraphIndex - distance;
+                if (before >= 1 && IsValidEmptySectionAnchor(document, before))
+                {
+                    return before;
+                }
+                int after = fromParagraphIndex + distance;
+                if (after <= count && IsValidEmptySectionAnchor(document, after))
+                {
+                    return after;
+                }
+            }
+            return 0;
+        }
+
+        private static bool IsValidEmptySectionAnchor(
+            Word.Document document,
+            int paragraphIndex)
+        {
+            Word.Paragraph paragraph = null;
+            try
+            {
+                paragraph = WordComUtil.GetParagraph(document, paragraphIndex);
+                if (WordExtensionsUtil.ReadParagraphText(paragraph).Length > 0)
+                {
+                    return false;
+                }
+                return string.IsNullOrEmpty(
+                    DetectSectionAnchorStructure(document, paragraph));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                ComHelper.Release(paragraph);
+            }
         }
 
         private static int WordExtensionsUtilCountSections(Word.Document document)

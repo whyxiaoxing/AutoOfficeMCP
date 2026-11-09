@@ -25,6 +25,13 @@ namespace Xlsx
             {
                 return ExcelOpenXmlReadService.ProfileFiles(arguments);
             }
+            if (OfficeSession.IsWorkerJob)
+            {
+                return ExcelToolExecutor.Fail(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "worker 作业内 excel_profile_files 仅支持 backend=openxml；" +
+                    "COM 后端会在 worker 内创建第二个 Excel Application，已禁用。");
+            }
             ComHelper.EnsureSta("excel_profile_files");
             List<string> files = ExcelArgumentReader.GetStringList(arguments, "files", "filePaths");
             if (files.Count == 0)
@@ -136,6 +143,13 @@ namespace Xlsx
             if (string.Equals(backend, "openxml", StringComparison.OrdinalIgnoreCase))
             {
                 return ExcelOpenXmlReadService.QueryFiles(arguments);
+            }
+            if (OfficeSession.IsWorkerJob)
+            {
+                return ExcelToolExecutor.Fail(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "worker 作业内 excel_query_files 仅支持 backend=openxml；" +
+                    "COM 后端会在 worker 内创建第二个 Excel Application，已禁用。");
             }
             ComHelper.EnsureSta("excel_query_files");
             List<string> files = ExcelArgumentReader.GetStringList(arguments, "files", "filePaths");
@@ -974,6 +988,7 @@ namespace Xlsx
 
         /// <summary>
         /// 专用隐藏 Excel 实例。只用于只读查询；不进入 OfficeSession 单例。
+        /// P0：worker 作业内禁止使用（会创建第二个 Excel Application），worker 只能走 backend=openxml。
         /// </summary>
         private sealed class HiddenExcelScope : IDisposable
         {
@@ -983,6 +998,13 @@ namespace Xlsx
 
             public HiddenExcelScope()
             {
+                if (OfficeSession.IsWorkerJob)
+                {
+                    throw new OfficeComException(
+                        OfficeErrorCode.INVALID_PARAMS,
+                        "worker 作业内禁止创建第二个 Excel Application；" +
+                        "外部工作簿请使用 backend=openxml。");
+                }
                 ComHelper.EnsureSta("excel_remote_read");
                 Excel.Application application = new Excel.Application();
                 try

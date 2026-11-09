@@ -1,11 +1,22 @@
 {
   "id": "word_set_page_setup",
   "name": "word_set_page_setup",
-  "description": "设置页边距（磅或厘米，同一侧二选一）、纸张（A4/A3/A5/Letter/Legal/B4/B5/Executive）、横竖向和节索引。逐节应用并回读。示例：word_set_page_setup {\"topMarginCm\":2.54,\"bottomMarginCm\":2.54,\"paperSize\":\"A4\",\"orientation\":\"portrait\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "topMarginPt",
       "type": "number",

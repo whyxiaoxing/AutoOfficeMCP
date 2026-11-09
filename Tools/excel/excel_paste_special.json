@@ -1,11 +1,11 @@
 {
   "id": "excel_paste_special",
   "name": "excel_paste_special",
-  "description": "选择性粘贴（不依赖 Windows 剪贴板）。mode=values/formulas/formats/transpose/valuesAndFormats；operate=none/add/subtract/multiply/divide 只对 values/valuesAndFormats 生效。目标可为单个起始单元格、同尺寸区域或源尺寸整数倍区域。formulas 模式会按目标偏移平移相对引用。返回实际应用单元格数、格式/列宽/行高/条件格式复制数。示例：sourceRange=\"Calc!D2:D100\", targetRange=\"Calc!E2\", mode=\"values\", operate=\"multiply\"。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "sourceRange", "type": "string", "required": true, "description": "源区域。" },
     { "name": "targetRange", "type": "string", "required": true, "description": "目标区域或起始单元格。" },
     { "name": "mode", "type": "string", "required": false, "description": "values（默认）/formulas/formats/transpose/valuesAndFormats。" },

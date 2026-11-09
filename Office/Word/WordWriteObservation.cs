@@ -12,6 +12,23 @@ namespace Office.WordTools
     /// </summary>
     internal static class WordWriteObservation
     {
+        /// <summary>
+        /// 依赖 Word Find 的写工具集合：这些工具必须关闭自定义 UndoRecord，改用 Word 原生撤销。
+        /// Office 2024 上自定义 UndoRecord 期间执行 Find.Execute(wdReplaceAll) 会使 WINWORD
+        /// 崩溃（0x800706BE/0x800706BA）。新增 Find 类工具须评审后在此登记。
+        /// </summary>
+        private static readonly HashSet<string> FindBasedTools =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                WordToolNames.ReplaceText
+            };
+
+        /// <summary>判断写工具是否依赖 Word Find，从而必须使用 Word 原生撤销。</summary>
+        internal static bool IsFindBasedTool(string toolName)
+        {
+            return !string.IsNullOrWhiteSpace(toolName) && FindBasedTools.Contains(toolName);
+        }
+
         public static OperationResult Run(
             Word.Application application,
             Word.Document document,
@@ -198,15 +215,9 @@ namespace Office.WordTools
 
                 if (changed)
                 {
-                    data["partialApply"] = new JObject
-                    {
-                        { "appliedObserved", true },
-                        { "failure", failureMessage },
-                        { "errorCode", OfficeErrorMapper.ToCode(failureCode) }
-                    };
-                    string rollback = "已检测到文档实际变化，未自动回放。原始失败：" + failureMessage +
+                    string rollback = "已检测到文档实际变化，未自动回放；请回读确认。原始失败：" + failureMessage +
                                       "。撤销信息：" + undoNote;
-                    return OperationResult.PartialApplied(1, rollback, observation, data);
+                    return OperationResult.PartialApplied(rollback, observation, data);
                 }
 
                 string rollbackNote = string.IsNullOrWhiteSpace(undoNote) ? null : undoNote;

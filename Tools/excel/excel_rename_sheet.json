@@ -1,11 +1,11 @@
 {
   "id": "excel_rename_sheet",
   "name": "excel_rename_sheet",
-  "description": "重命名工作表。oldName 不存在返回 SHEET_NOT_FOUND，newName 重复或非法返回 INVALID_PARAMS。示例：oldName=\"Sheet1\", newName=\"数据\"。重命名不登记自动撤销。",
   "appType": "excel",
   "category": "sheet",
-  "riskLevel": "low",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "oldName", "type": "string", "required": true, "description": "原工作表名称。" },
     { "name": "newName", "type": "string", "required": true, "description": "新工作表名称，最长 31 字符且不能重名。" }
   ]

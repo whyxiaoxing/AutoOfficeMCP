@@ -1,11 +1,11 @@
 {
   "id": "excel_sort_data",
   "name": "excel_sort_data",
-  "description": "对区域排序。多键排序用 sortKeys=[{column,order}]（column 从 1 开始，也接受列字母或表头名；order=asc/desc），按键顺序作为主/次/第三键；超过 3 键时按最次要键到主键逐轮稳定排序。旧单键参数 sortColumn+order 仍兼容。hasHeader 控制首行是否作为表头。示例：range=\"Data!A1:D100\", sortKeys=[{\"column\":\"地区\",\"order\":\"asc\"},{\"column\":\"金额\",\"order\":\"desc\"}]。排序会移动单元格格式，自动撤销仅恢复值/公式/数字格式。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "排序区域，包含表头时 hasHeader=true。" },
     { "name": "sortKeys", "type": "array", "required": false, "description": "多键数组 [{column,order}]，提供时优先于 sortColumn。" },
     { "name": "sortColumn", "type": "integer", "required": false, "description": "旧版单键排序列，从 1 开始；与 sortKeys 二选一。" },

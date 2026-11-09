@@ -1,11 +1,22 @@
 {
   "id": "word_cjk_spacing",
   "name": "word_cjk_spacing",
-  "description": "盘古之白：在汉字与拉丁字母/数字之间自动插入一个空格，逐段处理并报告新增位置和字符数。只插入空格，不删除既有空格；含图片/域/公式/表格的段落跳过。示例：word_cjk_spacing {\"range\":\"all\"}；只处理选中段：{\"range\":\"selection\"}；仅汉字与字母之间：{\"spaceBetweenCjkAndDigit\":false}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "range",
       "type": "string",

@@ -75,7 +75,6 @@
     <Compile Include="PowerPointToolExecutor.Layout.cs" />
     <Compile Include="PowerPointToolExecutor.Images2.cs" />
     <Compile Include="PowerPointToolExecutor.Quality.cs" />
-    <Compile Include="PowerPointToolExecutor.ExcelBridge.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

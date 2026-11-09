@@ -1,0 +1,670 @@
+{
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:17:20",
+  "files": {
+    "image": "F:\\c#2\\AutoOfficeMCP\\workspace\\image.png",
+    "csv": "F:\\c#2\\AutoOfficeMCP\\workspace\\data.csv",
+    "theme": "F:\\c#2\\AutoOfficeMCP\\workspace\\test.thmx",
+    "blankDocx": "F:\\c#2\\AutoOfficeMCP\\workspace\\blank.docx",
+    "blankPptx": "F:\\c#2\\AutoOfficeMCP\\workspace\\blank.pptx"
+  },
+  "word": {
+    "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\base.docx",
+    "stats": {
+      "documentName": "base.docx",
+      "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\base.docx",
+      "words": 49,
+      "characters": 200,
+      "charactersWithSpaces": 219,
+      "pages": 1,
+      "paragraphs": 17,
+      "paragraphsCollection": 20,
+      "tableCellParagraphCount": 12,
+      "emptyParagraphCount": 0,
+      "note": "按段号批处理请用 paragraphsCollection（与 word_list_paragraphs.total 同口径）；paragraphs 是 Word 内置统计，口径可能不同。",
+      "tables": 1,
+      "inlineShapes": 1,
+      "floatingShapes": 0,
+      "imagesApprox": 1,
+      "comments": 2,
+      "revisions": 1,
+      "fields": 0,
+      "equations": 0,
+      "sections": 1,
+      "imageNote": "imagesApprox=InlineShapes+Shapes；Shapes 可能含非图片对象，精确类型请用 word_images_list。"
+    },
+    "images": {
+      "inlineShapes": [
+        {
+          "collection": "inline",
+          "index": 1,
+          "type": "wdInlineShapePicture",
+          "typeCode": 3,
+          "widthPt": 72.0,
+          "heightPt": 48.0,
+          "alternativeText": "",
+          "rangeStart": 28,
+          "rangeEnd": 29,
+          "anchorParagraphIndex": 2
+        }
+      ],
+      "floatingShapes": [],
+      "inlineCount": 1,
+      "floatingCount": 0,
+      "note": "InlineShapes 与 Shapes 是两套集合，必须分开枚举。Shapes 可能包含非图片形状；可通过 type/name 区分。"
+    },
+    "revisions": {
+      "total": 1,
+      "returned": 1,
+      "truncated": false,
+      "trackRevisions": false,
+      "items": [
+        {
+          "index": 1,
+          "type": "wdRevisionInsert",
+          "typeCode": 1,
+          "author": "why",
+          "date": "2026-11-09T17:17:00",
+          "paragraphIndex": 20,
+          "rangeStart": 215,
+          "rangeEnd": 239,
+          "textPreview": "Revision candidate line.",
+          "formatDescription": ""
+        }
+      ]
+    },
+    "comments": {
+      "total": 2,
+      "returned": 2,
+      "truncated": false,
+      "items": [
+        {
+          "index": 1,
+          "author": "why",
+          "initials": "w",
+          "date": "2026-11-09T17:17:00",
+          "done": false,
+          "text": "Base comment one",
+          "anchorParagraphIndex": 2,
+          "anchorStart": 28,
+          "anchorEnd": 57,
+          "anchorPreview": "/Alpha paragraph for testing."
+        },
+        {
+          "index": 2,
+          "author": "why",
+          "initials": "w",
+          "date": "2026-11-09T17:17:00",
+          "done": false,
+          "text": "Base comment two",
+          "anchorParagraphIndex": 3,
+          "anchorStart": 58,
+          "anchorEnd": 95,
+          "anchorPreview": "Second paragraph with duplicate text."
+        }
+      ]
+    }
+  },
+  "excel": {
+    "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\base.xlsx",
+    "sheets": {
+      "workbook": "base.xlsx",
+      "count": 3,
+      "sheets": [
+        {
+          "name": "Data",
+          "index": 1,
+          "visible": "visible",
+          "protected": false,
+          "usedRange": "A1:E9",
+          "rows": 9,
+          "columns": 5
+        },
+        {
+          "name": "Calc",
+          "index": 2,
+          "visible": "visible",
+          "protected": false,
+          "usedRange": "A1:C4",
+          "rows": 4,
+          "columns": 3
+        },
+        {
+          "name": "Format",
+          "index": 3,
+          "visible": "visible",
+          "protected": false,
+          "usedRange": "A1:B1",
+          "rows": 1,
+          "columns": 2
+        }
+      ]
+    },
+    "charts": {
+      "workbook": "base.xlsx",
+      "count": 1,
+      "charts": [
+        {
+          "chartName": "Format!Chart 1",
+          "index": 1,
+          "isChartSheet": false,
+          "chartType": 51,
+          "chartTypeName": "column",
+          "hasTitle": true,
+          "title": "TestChart",
+          "sourceData": "=SERIES(Data!$B$1,Data!$A$2:$A$5,Data!$B$2:$B$5,1)",
+          "sheet": "Format",
+          "left": 192.0,
+          "top": 13.800000190734863,
+          "width": 450.0,
+          "height": 320.0,
+          "visible": true
+        }
+      ],
+      "truncated": false,
+      "undoRestorable": false,
+      "undoReason": "图表列举为只读操作，无需撤销。"
+    },
+    "chart_name": "Format!Chart 1",
+    "merged": {
+      "sheet": "Format",
+      "address": "A1:H200",
+      "count": 1,
+      "mergedCells": [
+        {
+          "address": "A1:B1",
+          "rows": 1,
+          "columns": 2,
+          "value": null,
+          "formula": ""
+        }
+      ],
+      "scannedCells": 1600,
+      "truncated": false,
+      "undoRestorable": false,
+      "undoReason": "合并单元格列举为只读操作，无需撤销。"
+    }
+  },
+  "ppt": {
+    "path": "F:\\c#2\\AutoOfficeMCP\\workspace\\base.pptx",
+    "template": "C:\\Program Files\\Microsoft Office\\root\\Templates\\2052\\WidescreenPresentation.potx",
+    "layout": "两栏内容",
+    "table_shape_slide2": 4,
+    "picture_shape": 3,
+    "shape_a": 2,
+    "shape_b": 6,
+    "group_shape": 7,
+    "shapes_slide1": {
+      "slideIndex": 1,
+      "shapeCount": 4,
+      "includeFormat": false,
+      "shapes": [
+        {
+          "id": 4,
+          "name": "Rectangle 3",
+          "type": 14,
+          "left": 186.0,
+          "top": 184.5,
+          "width": 510.0,
+          "height": 160.5,
+          "hasText": true,
+          "text": "宽屏演示文稿",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 4,
+          "zOrder": 1
+        },
+        {
+          "id": 5,
+          "name": "Rectangle 4",
+          "type": 14,
+          "left": 186.0,
+          "top": 357.286,
+          "width": 513.0,
+          "height": 40.5,
+          "hasText": true,
+          "text": "用于创建和呈现宽屏格式幻灯片的提示和工具",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 5,
+          "zOrder": 2
+        },
+        {
+          "id": 3,
+          "name": "Picture 2",
+          "type": 13,
+          "left": 20.0,
+          "top": 20.0,
+          "width": 120.0,
+          "height": 80.0,
+          "hasText": false,
+          "text": "",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 3,
+          "zOrder": 3
+        },
+        {
+          "id": 7,
+          "name": "Group 6",
+          "type": 6,
+          "left": 200.0,
+          "top": 300.0,
+          "width": 220.0,
+          "height": 50.0,
+          "hasText": false,
+          "text": "",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 7,
+          "zOrder": 4
+        }
+      ]
+    },
+    "shapes_slide2": {
+      "slideIndex": 2,
+      "shapeCount": 3,
+      "includeFormat": false,
+      "shapes": [
+        {
+          "id": 2,
+          "name": "Title 1",
+          "type": 14,
+          "left": 48.0,
+          "top": 9.3,
+          "width": 642.0,
+          "height": 79.2,
+          "hasText": true,
+          "text": "Second Slide",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 2,
+          "zOrder": 1
+        },
+        {
+          "id": 3,
+          "name": "Text Placeholder 2",
+          "type": 14,
+          "left": 48.24,
+          "top": 106.5,
+          "width": 642.0,
+          "height": 255.3,
+          "hasText": true,
+          "text": "Slide two body: Beta content for editing.",
+          "hasTable": false,
+          "hasChart": false,
+          "shapeId": 3,
+          "zOrder": 2
+        },
+        {
+          "id": 4,
+          "name": "Table 3",
+          "type": 19,
+          "left": 50.0,
+          "top": 150.0,
+          "width": 600.0,
+          "height": 300.0,
+          "hasText": false,
+          "text": "",
+          "hasTable": true,
+          "hasChart": false,
+          "shapeId": 4,
+          "zOrder": 3
+        }
+      ]
+    },
+    "animations": {
+      "slideIndex": 1,
+      "animationCount": 2,
+      "animations": [
+        {
+          "order": 1,
+          "shapeId": 4,
+          "shapeName": "Rectangle 3",
+          "effectType": 10,
+          "effect": "fadeIn",
+          "duration": 0.5,
+          "delay": 0.0,
+          "trigger": "onClick",
+          "startMode": "onClick"
+        },
+        {
+          "order": 2,
+          "shapeId": 5,
+          "shapeName": "Rectangle 4",
+          "effectType": 10,
+          "effect": "fadeIn",
+          "duration": 0.5,
+          "delay": 0.0,
+          "trigger": "onClick",
+          "startMode": "onClick"
+        }
+      ]
+    },
+    "layouts": {
+      "layoutCount": 10,
+      "layouts": [
+        {
+          "index": 1,
+          "name": "标题幻灯片",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 2,
+          "name": "Custom Layout",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": false,
+          "placeholderCount": 0
+        },
+        {
+          "index": 3,
+          "name": "节标题",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 4,
+          "name": "两栏内容",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 5,
+          "name": "比较",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 6,
+          "name": "仅标题",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 7,
+          "name": "空白",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 8,
+          "name": "内容与标题",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 9,
+          "name": "图片与标题",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": true,
+          "placeholderCount": 0
+        },
+        {
+          "index": 10,
+          "name": "标题和文本",
+          "design": "WidescreenPresentation16x9",
+          "isBuiltIn": false,
+          "placeholderCount": 0
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "label": "word insert image",
+      "tool": "word_insert_image",
+      "isError": false,
+      "errorCode": "",
+      "message": "已插入内嵌图片（索引 1，实际 72×48 磅）。"
+    },
+    {
+      "label": "word comment 1",
+      "tool": "word_comment_add",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 2 段添加批注 #1。"
+    },
+    {
+      "label": "word comment 2",
+      "tool": "word_comment_add",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 3 段添加批注 #2。"
+    },
+    {
+      "label": "word header/footer",
+      "tool": "word_header_footer",
+      "isError": false,
+      "errorCode": "",
+      "message": "已更新第 1 节primary页眉页脚。"
+    },
+    {
+      "label": "word track on",
+      "tool": "word_track_changes_toggle",
+      "isError": false,
+      "errorCode": "",
+      "message": "修订模式已开启（原值 False）。"
+    },
+    {
+      "label": "word revision insert",
+      "tool": "word_insert_text",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在文档末尾追加 24 个字符（Content.InsertAfter，不额外新建段落）。"
+    },
+    {
+      "label": "word track off",
+      "tool": "word_track_changes_toggle",
+      "isError": false,
+      "errorCode": "",
+      "message": "修订模式已关闭（原值 True）。"
+    },
+    {
+      "label": "word stats",
+      "tool": "word_document_stats",
+      "isError": false,
+      "errorCode": "",
+      "message": "文档统计：49 词，17 段（Word 内置口径），20 个段落对象（paragraphsCollection），1 个表格，1 个图片/形状对象。"
+    },
+    {
+      "label": "excel create",
+      "tool": "excel_create_workbook",
+      "isError": false,
+      "errorCode": "",
+      "message": "已新建工作簿：F:\\c#2\\AutoOfficeMCP\\workspace\\base.xlsx（已保存并关闭）。"
+    },
+    {
+      "label": "excel data",
+      "tool": "excel_write_data",
+      "isError": false,
+      "errorCode": "",
+      "message": "已写入 'Data'!A1:C9（9 行 × 3 列）。"
+    },
+    {
+      "label": "excel calc values",
+      "tool": "excel_write_data",
+      "isError": false,
+      "errorCode": "",
+      "message": "已写入 'Calc'!A1:C4（4 行 × 3 列）。"
+    },
+    {
+      "label": "excel calc formula",
+      "tool": "excel_apply_formula",
+      "isError": false,
+      "errorCode": "",
+      "message": "已应用 1 个公式操作。"
+    },
+    {
+      "label": "excel merge",
+      "tool": "excel_merge_cells",
+      "isError": false,
+      "errorCode": "",
+      "message": "已合并 'Format'!A1:B1。"
+    },
+    {
+      "label": "excel comment",
+      "tool": "excel_comment_manage",
+      "isError": false,
+      "errorCode": "",
+      "message": "批注操作完成：1 处已修改。"
+    },
+    {
+      "label": "excel chart",
+      "tool": "excel_create_chart",
+      "isError": false,
+      "errorCode": "",
+      "message": "图表已创建：'Format'!Chart 1。"
+    },
+    {
+      "label": "excel named range",
+      "tool": "excel_named_range_manage",
+      "isError": false,
+      "errorCode": "",
+      "message": "已创建命名区域「TestRange」。"
+    },
+    {
+      "label": "excel table",
+      "tool": "excel_table_manage",
+      "isError": false,
+      "errorCode": "",
+      "message": "已创建 Excel 表「TestTable」。"
+    },
+    {
+      "label": "excel hyperlink",
+      "tool": "excel_hyperlink_manage",
+      "isError": false,
+      "errorCode": "",
+      "message": "超链接已设置。"
+    },
+    {
+      "label": "ppt template info",
+      "tool": "ppt_get_presentation_info",
+      "isError": false,
+      "errorCode": "",
+      "message": "已读取演示文稿信息：base.pptx，共 8 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 8",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 8 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 7",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 7 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 6",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 6 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 5",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 5 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 4",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 4 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 3",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 3 张幻灯片。"
+    },
+    {
+      "label": "ppt reduce slide 2",
+      "tool": "ppt_delete_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已删除第 2 张幻灯片。"
+    },
+    {
+      "label": "ppt insert second slide",
+      "tool": "ppt_insert_slide",
+      "isError": false,
+      "errorCode": "",
+      "message": "已插入第 2 张幻灯片。"
+    },
+    {
+      "label": "ppt table",
+      "tool": "ppt_insert_table",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 2 张幻灯片插入 3×3 表格。"
+    },
+    {
+      "label": "ppt notes",
+      "tool": "ppt_add_speaker_notes",
+      "isError": false,
+      "errorCode": "",
+      "message": "已为第 2 张幻灯片添加演讲备注。"
+    },
+    {
+      "label": "ppt image",
+      "tool": "ppt_insert_image",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入图片：image.png。"
+    },
+    {
+      "label": "ppt shape A",
+      "tool": "ppt_insert_shape",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入形状 Rectangle 1。"
+    },
+    {
+      "label": "ppt shape B",
+      "tool": "ppt_insert_shape",
+      "isError": false,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入形状 Rectangle 5。"
+    },
+    {
+      "label": "ppt group",
+      "tool": "ppt_group_shapes",
+      "isError": false,
+      "errorCode": "",
+      "message": "已组合第 1 张幻灯片上的 2 个形状。"
+    },
+    {
+      "label": "ppt animation",
+      "tool": "ppt_add_animation",
+      "isError": false,
+      "errorCode": "",
+      "message": "已为第 1 张幻灯片的 2 个形状添加动画。"
+    },
+    {
+      "label": "ppt transition",
+      "tool": "ppt_apply_transition",
+      "isError": false,
+      "errorCode": "",
+      "message": "已为 2 张幻灯片应用切换效果 fade。"
+    }
+  ],
+  "elapsedSec": 60.34,
+  "failedSteps": []
+}

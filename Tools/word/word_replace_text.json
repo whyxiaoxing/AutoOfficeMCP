@@ -1,11 +1,22 @@
 {
   "id": "word_replace_text",
   "name": "word_replace_text",
-  "description": "全文查找替换，返回替换次数；不传 format 时使用 Find.ClearFormatting + Wrap=wdFindContinue + ReplaceAll，保持原有行为。传 format 时逐处替换并立即套用格式、回读核验。支持 matchCase/matchWholeWord。示例：word_replace_text {\"find\":\"Alpha\",\"replace\":\"Beta\",\"format\":{\"bold\":true,\"color\":\"#C00000\"}}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "find",
       "type": "string",
@@ -31,10 +42,16 @@
       "description": "是否全字匹配，默认 false。"
     },
     {
+      "name": "skipToc",
+      "type": "boolean",
+      "required": false,
+      "description": "是否跳过目录（TOC）区段，默认 true：只替换非目录正文，目录条目保持不变；false 时允许命中目录，但本工具不会自动刷新目录，需自行调用 word_field_update_all includeToc=true。"
+    },
+    {
       "name": "format",
       "type": "object",
       "required": false,
-      "description": "可选替换格式：{bold:boolean,color:string,fontSize:number,fontName:string,underlineStyle:string}；至少一项。不传时完全沿用旧 ReplaceAll 行为。"
+      "description": "可选替换格式：{bold:boolean,color:string,fontSize:number,fontName:string,underlineStyle:string}；至少一项。不传时按 skipToc 规则逐个非目录区段执行 ReplaceAll。"
     }
   ]
 }

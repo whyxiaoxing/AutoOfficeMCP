@@ -1,0 +1,838 @@
+{
+  "runId": "20261109-172058",
+  "baseUrl": "http://127.0.0.1:8010",
+  "workspace": "F:\\c#2\\AutoOfficeMCP\\workspace",
+  "createdAt": "2026-11-09T17:21:51",
+  "fixtureFailures": [],
+  "summary": {
+    "total": 18,
+    "PASS": 14,
+    "GATED": 0,
+    "FAIL": 4,
+    "SKIP": 0,
+    "ERROR": 0,
+    "SKIP_REMOVED": 0,
+    "SKIP_FIXTURE": 0
+  },
+  "globalFindings": [],
+  "results": [
+    {
+      "id": "E-49",
+      "tool": "excel_numbers_as_text_fix",
+      "app": "excel",
+      "mode": "U",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 3.92,
+      "errorCode": "",
+      "message": "文本型数字修复完成：检测 1 个，已修复 1 个。 | 未检测到文本型数字：None",
+      "failures": [
+        "未检测到文本型数字：None"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "38e7d5a61cd59f1929e60a74dca9e821e6a02be8db30c5e12f58ae9f4c0d1988",
+        "size": 16479,
+        "mtimeNs": 1794216059685214500
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "50060e9337156f5d86fb19acefcdaca4629ba0935beaee032da49295ad4b99e5",
+        "size": 16469,
+        "mtimeNs": 1794216061630157700
+      },
+      "outputs": [],
+      "note": "带前导零的 007 按 preserveLeadingZeros 设计跳过；用 123 验证修复",
+      "readback": {
+        "excel_read_range": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "address",
+            "cells",
+            "columns",
+            "columnsTruncated",
+            "endRow",
+            "hasMoreRows",
+            "maxColumns",
+            "maxRows",
+            "nextCursor",
+            "observation",
+            "parallel",
+            "returnedColumns",
+            "returnedRows",
+            "rows",
+            "sheet",
+            "sheetDefaulted",
+            "startRow",
+            "totalEstimate",
+            "totalRows",
+            "truncated",
+            "values"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-02",
+      "tool": "ppt_add_speaker_notes",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.22,
+      "errorCode": "",
+      "message": "已为第 2 张幻灯片添加演讲备注。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "868eda193a155ccecef7a7397f4bfb72dd554e761c1bc2c6ba629581ee031f0e",
+        "size": 57773,
+        "mtimeNs": 1794216063018368500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_slide_content": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "content",
+            "layout",
+            "notes",
+            "observation",
+            "parallel",
+            "shapes",
+            "shapesIncludeFormat",
+            "slideIndex",
+            "title"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-07",
+      "tool": "ppt_clear_slide",
+      "app": "ppt",
+      "mode": "D",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 10.81,
+      "errorCode": "",
+      "message": "已清空第 2 张幻灯片，共删除 3 个形状。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "08f326b5ce9d67a079a2c8195eef2385a345fd5b02ecca33809cb48677a335ed",
+        "size": 57205,
+        "mtimeNs": 1794216064366655700
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        },
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-08",
+      "tool": "ppt_copy_slide_from_file",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.57,
+      "errorCode": "",
+      "message": "已从 aux-base.pptx 复制第 1 页到第 2 页。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "ca6b215c5eca5957bd879030bca223cca5f4476238ed269bebf9e036c8d8df3e",
+        "size": 61274,
+        "mtimeNs": 1794216068011045500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-14",
+      "tool": "ppt_duplicate_slide",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 7.28,
+      "errorCode": "",
+      "message": "已复制第 1 张幻灯片到第 2 张。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "7d3eb282e0fd7a304282be533fab62b8f59fb4764ffae0021142b0e3bdeafce3",
+        "size": 16986,
+        "mtimeNs": 1794216071049873500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-14",
+      "tool": "ppt_duplicate_slide",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.76,
+      "errorCode": "",
+      "message": "已复制第 1 张幻灯片到第 2 张。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "06c2a977c820f6d05a5088b2f6ae881d1a8309abc7f390c17a49663c73e2ff22",
+        "size": 61553,
+        "mtimeNs": 1794216074580699800
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-24",
+      "tool": "ppt_get_thumbnail",
+      "app": "ppt",
+      "mode": "R",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 12.62,
+      "errorCode": "",
+      "message": "已生成第 1 张幻灯片缩略图（640×480）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        },
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-24",
+      "tool": "ppt_get_thumbnail",
+      "app": "ppt",
+      "mode": "R",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 12.45,
+      "errorCode": "",
+      "message": "已生成第 1 张幻灯片缩略图（640×360）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_get_presentation_info": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "aspectRatio",
+            "filePath",
+            "hasUnsavedChanges",
+            "name",
+            "observation",
+            "parallel",
+            "readOnly",
+            "saved",
+            "slideCount",
+            "slideHeight",
+            "slideWidth"
+          ]
+        },
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-26",
+      "tool": "ppt_group_shapes",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 7.01,
+      "errorCode": "INTERNAL_ERROR",
+      "message": "操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。 | 工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。；写工具返回成功但文件未变化（未落盘）；未新增组合形状：[(7, 6)] -> [(7, 6)]",
+      "failures": [
+        "工具返回错误 INTERNAL_ERROR：操作「ppt_group_shapes」发生内部错误：所选形状禁用组合。",
+        "写工具返回成功但文件未变化（未落盘）",
+        "未新增组合形状：[(7, 6)] -> [(7, 6)]"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "outputs": [],
+      "note": "模板占位符禁用组合；改用图片+矩形验证",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-28",
+      "tool": "ppt_insert_chart",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "A",
+      "status": "FAIL",
+      "durationSec": 6.95,
+      "errorCode": "INTERNAL_ERROR",
+      "message": "发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状",
+      "failures": [
+        "工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）",
+        "写工具返回成功但文件未变化（未落盘）",
+        "未生成图表形状"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "outputs": [],
+      "note": "夹具阶段已观察到 AddChart2 E_FAIL",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-28",
+      "tool": "ppt_insert_chart",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "FAIL",
+      "durationSec": 7.17,
+      "errorCode": "INTERNAL_ERROR",
+      "message": "发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。） | 工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）；写工具返回成功但文件未变化（未落盘）；未生成图表形状",
+      "failures": [
+        "工具返回错误 INTERNAL_ERROR：发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。（HRESULT: 0x80004005；原始信息：对 COM 组件的调用返回了错误 HRESULT E_FAIL。）",
+        "写工具返回成功但文件未变化（未落盘）",
+        "未生成图表形状"
+      ],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "outputs": [],
+      "note": "夹具阶段已观察到 AddChart2 E_FAIL",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-30",
+      "tool": "ppt_insert_image",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 7.19,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入图片：image.png。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f8b4689a3e25acfe4df3ff9506d0665b541dc39d53ef4f4b7039a56d5a564c45",
+        "size": 27956,
+        "mtimeNs": 1794216090667562700
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-30",
+      "tool": "ppt_insert_image",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.59,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入图片：image.png。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "995c83de45c6004c257bfd194f319b9c47a7a9a7a77c275c6b6db18f6cfc8d4f",
+        "size": 58151,
+        "mtimeNs": 1794216094835002100
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-31",
+      "tool": "ppt_insert_shape",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 8.07,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入形状 Rectangle 1。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "140bf4563faca0e92fd24c394112cd86af6da5a3bbb0e4d34a8d2b4e031b1d7e",
+        "size": 14949,
+        "mtimeNs": 1794216096624696500
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-31",
+      "tool": "ppt_insert_shape",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 8.0,
+      "errorCode": "",
+      "message": "已在第 1 张幻灯片插入形状 Rectangle 7。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "88bbe2d4df33efffdc5d37f2c55b428c79cc9eedebe71dc2e1dc759397dea941",
+        "size": 57931,
+        "mtimeNs": 1794216098745536900
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-35",
+      "tool": "ppt_insert_text",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "A",
+      "status": "PASS",
+      "durationSec": 8.04,
+      "errorCode": "",
+      "message": "已向第 1 张幻灯片插入文本。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "2f5a4e845c8cab04ad845dbb1980830cdec8507cf6e94bb66cf79810de6e9335",
+        "size": 6316,
+        "mtimeNs": 1794215840357051300
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "47df68b85ab370576d0aad667464e3b00a27b418d13ca86f17930479ba6857f4",
+        "size": 14919,
+        "mtimeNs": 1794216102577811100
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-35",
+      "tool": "ppt_insert_text",
+      "app": "ppt",
+      "mode": "C",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 8.04,
+      "errorCode": "",
+      "message": "已向第 1 张幻灯片插入文本。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "f22eccddeaf647820ca9e68941b85b95af91938f21a73e794c214a08294369a6",
+        "size": 58072,
+        "mtimeNs": 1794216104685933200
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P-52",
+      "tool": "ppt_set_zorder",
+      "app": "ppt",
+      "mode": "U",
+      "scenario": "B",
+      "status": "PASS",
+      "durationSec": 7.42,
+      "errorCode": "",
+      "message": "已调整第 1 张幻灯片形状 Picture 2 的层级（3 → 6）。",
+      "failures": [],
+      "fileBefore": {
+        "exists": true,
+        "sha256": "30fb5b6f600fe1df92e2b353214e59d6097cd4a4b0375866a39b928db0fde069",
+        "size": 57784,
+        "mtimeNs": 1794215897614625200
+      },
+      "fileAfter": {
+        "exists": true,
+        "sha256": "2e29daab8928bb1447dd1d52f6ed5b461c8712f65187864b8fe24861c3ad362b",
+        "size": 57776,
+        "mtimeNs": 1794216106775847000
+      },
+      "outputs": [],
+      "note": "",
+      "readback": {
+        "ppt_list_shapes": {
+          "isError": false,
+          "errorCode": "",
+          "dataKeys": [
+            "includeFormat",
+            "observation",
+            "parallel",
+            "shapeCount",
+            "shapes",
+            "slideIndex"
+          ]
+        }
+      }
+    }
+  ]
+}

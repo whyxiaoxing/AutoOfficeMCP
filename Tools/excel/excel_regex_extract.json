@@ -1,11 +1,11 @@
 {
   "id": "excel_regex_extract",
   "name": "excel_regex_extract",
-  "description": "用正则表达式从单元格文本中提取内容并写入新列（Excel 无原生正则，LLM 场景高频）。支持编号/命名捕获组、单个或多个捕获组拆成多列、多匹配合并；默认写入源区域右侧相邻列，可指定 outputColumn/outputSheet。示例：range=\"数据!C2:C100\", pattern=\"(\\d{4})-(\\d{2})-(\\d{2})\", groups=[1,2,3], outputColumn=\"F\", write=true。传 write=false 只返回预览。",
   "appType": "excel",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 Excel 文件（工作目录内相对路径或绝对路径），文件必须已存在；单工具调用由 worker 显式打开该文件，不使用 ActiveWorkbook。" },
+    { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none 或 save。读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；执行失败也按策略保存。" },
     { "name": "range", "type": "string", "required": true, "description": "源区域，如 Data!C2:C100；支持 usedrange、{lastRow} 占位符。" },
     { "name": "pattern", "type": "string", "required": true, "description": "正则表达式（.NET 语法）。" },
     { "name": "group", "type": "string", "required": false, "description": "单个捕获组：编号（0 表示整段匹配）或命名组名，默认 0。" },

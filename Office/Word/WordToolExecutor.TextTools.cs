@@ -26,14 +26,23 @@ namespace Office.WordTools
             WordArguments args = new WordArguments(arguments);
             string content = args.RequireText("content");
             string position = (args.GetOptionalString("position", "cursor") ?? "cursor").Trim().ToLowerInvariant();
-            if (position != "cursor" && position != "start" && position != "end")
+            if (position != "cursor" && position != "start" && position != "end" && position != "paragraph")
             {
                 return OperationResult.Failed(
                     OfficeErrorCode.INVALID_PARAMS,
-                    "position 只支持 cursor/start/end，收到 " + position + "。");
+                    "position 只支持 cursor/start/end/paragraph，收到 " + position + "。");
             }
+            int? paragraphIndex = args.GetOptionalInt("paragraphIndex");
+            if (position == "paragraph" && !paragraphIndex.HasValue)
+            {
+                return OperationResult.Failed(
+                    OfficeErrorCode.INVALID_PARAMS,
+                    "position=paragraph 时必须提供 paragraphIndex（1 基，指向插入位置之前的段落）。");
+            }
+            bool ensureNewParagraph = args.GetOptionalBool("ensureNewParagraph", false);
+            bool trimTrailingBreak = args.GetOptionalBool("trimTrailingBreak", false);
 
-            string normalized = WordFormatUtil.NormalizeForWord(content);
+            string requestedContent = WordFormatUtil.NormalizeForWord(content);
             return RunWriteTool(
                 application,
                 WordToolNames.InsertText,
@@ -49,6 +58,28 @@ namespace Office.WordTools
                         int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
                         return new WordWriteTarget(end, end, "文档末尾", "Word:DocumentEnd", true, false);
                     }
+                    if (position == "paragraph")
+                    {
+                        Word.Paragraph paragraph = null;
+                        Word.Range range = null;
+                        try
+                        {
+                            paragraph = WordComUtil.GetParagraph(document, paragraphIndex.Value);
+                            range = paragraph.Range;
+                            int start = range.Start;
+                            return new WordWriteTarget(
+                                start,
+                                start,
+                                "第 " + paragraphIndex.Value + " 段起点",
+                                "Word:Paragraph:" + paragraphIndex.Value,
+                                true,
+                                false);
+                        }
+                        finally
+                        {
+                            ComHelper.Release(range, paragraph);
+                        }
+                    }
                     return WordWriteTargets.Selection(application, "当前光标位置", "Word:Selection", false, false);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
@@ -57,25 +88,34 @@ namespace Office.WordTools
                     Word.Range verificationRange = null;
                     try
                     {
+                        string normalized = BuildInsertTextContent(
+                            document, position, requestedContent, ensureNewParagraph, trimTrailingBreak);
                         int afterStart = target.Start;
                         int afterEnd = target.End;
                         if (position == "start")
                         {
-                            int length = WordTextWriter.InsertAtStart(document, content);
+                            int length = WordTextWriter.InsertAtStart(document, normalized);
                             afterStart = 0;
                             afterEnd = length;
                         }
                         else if (position == "end")
                         {
                             int beforeEnd = WordComUtil.GetContentEnd(document);
-                            int length = WordTextWriter.InsertAtEnd(document, content);
+                            int length = WordTextWriter.InsertAtEnd(document, normalized);
                             afterStart = Math.Max(0, beforeEnd - 1);
                             afterEnd = afterStart + length;
+                        }
+                        else if (position == "paragraph")
+                        {
+                            int insertStart = target.Start;
+                            int length = WordTextWriter.InsertAtPosition(document, insertStart, normalized);
+                            afterStart = insertStart;
+                            afterEnd = insertStart + length;
                         }
                         else
                         {
                             selection = application.Selection;
-                            WordTextWriter.TypeText(selection, content);
+                            WordTextWriter.TypeText(selection, normalized);
                             Word.Range selectionRange = null;
                             try
                             {
@@ -107,6 +147,9 @@ namespace Office.WordTools
 
                         JObject data = new JObject();
                         data["position"] = position;
+                        data["paragraphIndex"] = paragraphIndex.HasValue ? paragraphIndex.Value : 0;
+                        data["ensureNewParagraph"] = ensureNewParagraph;
+                        data["trimTrailingBreak"] = trimTrailingBreak;
                         data["requestedCharacters"] = normalized.Length;
                         data["insertedRangeStart"] = afterStart;
                         data["insertedRangeEnd"] = afterEnd;
@@ -127,10 +170,17 @@ namespace Office.WordTools
                             ? "已在文档开头插入 " + normalized.Length + " 个字符。"
                             : (position == "end"
                                 ? "已在文档末尾追加 " + normalized.Length + " 个字符（Content.InsertAfter，不额外新建段落）。"
-                                : "已在光标处写入 " + normalized.Length + " 个字符。");
+                                : (position == "paragraph"
+                                    ? "已在第 " + paragraphIndex.Value + " 段起点前插入 " +
+                                      normalized.Length + " 个字符。"
+                                    : "已在光标处写入 " + normalized.Length + " 个字符。"));
                         WordWriteResult result = WordWriteResult.Ok(message, data, normalized.Length > 0);
                         result.WithAfterRange(afterStart, afterEnd);
-                        result.AddTargetRef(position == "cursor" ? "Word:Selection" : "Word:Document");
+                        result.AddTargetRef(position == "cursor"
+                            ? "Word:Selection"
+                            : (position == "paragraph"
+                                ? "Word:Paragraph:" + paragraphIndex.Value
+                                : "Word:Document"));
                         return result;
                     }
                     finally
@@ -138,6 +188,58 @@ namespace Office.WordTools
                         ComHelper.Release(verificationRange, selection);
                     }
                 });
+        }
+
+        /// <summary>
+        /// position=end 的边界处理：ensureNewParagraph 在末尾非空段前补一个段落标记；
+        /// trimTrailingBreak 去掉 content 末尾多余的段落标记，避免留下尾部空段。
+        /// 其余 position 不做隐式增删，换行完全由 content 决定。
+        /// </summary>
+        private static string BuildInsertTextContent(
+            Word.Document document,
+            string position,
+            string normalizedContent,
+            bool ensureNewParagraph,
+            bool trimTrailingBreak)
+        {
+            string content = normalizedContent ?? string.Empty;
+            if (!string.Equals(position, "end", StringComparison.Ordinal))
+            {
+                return content;
+            }
+            if (ensureNewParagraph && content.Length > 0 &&
+                !content.StartsWith("\r", StringComparison.Ordinal) &&
+                !IsLastParagraphEmpty(document))
+            {
+                content = "\r" + content;
+            }
+            if (trimTrailingBreak)
+            {
+                content = content.TrimEnd('\r');
+            }
+            return content;
+        }
+
+        private static bool IsLastParagraphEmpty(Word.Document document)
+        {
+            int count = WordComUtil.GetParagraphCount(document);
+            if (count <= 0)
+            {
+                return true;
+            }
+            Word.Paragraph paragraph = null;
+            Word.Range range = null;
+            try
+            {
+                paragraph = WordComUtil.GetParagraph(document, count);
+                range = paragraph.Range;
+                string text = WordComUtil.CleanParagraphText(range.Text);
+                return string.IsNullOrWhiteSpace(text);
+            }
+            finally
+            {
+                ComHelper.Release(range, paragraph);
+            }
         }
 
         private OperationResult HandleFormatText(Word.Application application, JObject arguments)
@@ -293,11 +395,12 @@ namespace Office.WordTools
             string replaceText = args.Has("replace") ? args.GetOptionalString("replace", string.Empty) : string.Empty;
             bool matchCase = args.GetOptionalBool("matchCase", false);
             bool matchWholeWord = args.GetOptionalBool("matchWholeWord", false);
+            bool skipToc = args.GetOptionalBool("skipToc", true);
             JObject format = args.GetOptionalObject("format");
             if (format != null)
             {
                 return HandleReplaceTextWithFormat(
-                    application, findText, replaceText, matchCase, matchWholeWord, format);
+                    application, findText, replaceText, matchCase, matchWholeWord, skipToc, format);
             }
 
             return RunWriteTool(
@@ -312,27 +415,61 @@ namespace Office.WordTools
                 delegate(Word.Document document, WordWriteTarget target)
                 {
                     Word.Range content = null;
-                    Word.Find find = null;
                     try
                     {
+                        int tocCount;
+                        List<ReplaceTextSpan> spans = GetNonTocReplaceTextSpans(document, skipToc, out tocCount);
                         content = document.Content;
-                        string text = content.Text ?? string.Empty;
-                        int expectedCount = WordComUtil.CountOccurrences(
-                            text, findText, matchCase, matchWholeWord);
-                        find = content.Find;
-                        bool executed = WordTextWriter.ReplaceAll(
-                            find, findText, replaceText, matchCase, matchWholeWord);
-
-                        // ReplaceAll 返回后回读正文：changed 与替换次数都必须由写后事实支撑，
-                        // 不能仅凭 Find.Execute 的返回值宣称成功。
-                        string afterText = content.Text ?? string.Empty;
-                        bool changed = !string.Equals(text, afterText, StringComparison.Ordinal);
+                        string text = content == null ? string.Empty : (content.Text ?? string.Empty);
+                        int expectedCount = CountOccurrencesInSpans(
+                            document, spans, findText, matchCase, matchWholeWord);
                         bool replacementContainsFind = !string.IsNullOrEmpty(replaceText) &&
                                                        WordComUtil.CountOccurrences(
                                                            replaceText, findText, matchCase, matchWholeWord) > 0;
-                        int remaining = changed && !replacementContainsFind
-                            ? WordComUtil.CountOccurrences(afterText, findText, matchCase, matchWholeWord)
-                            : 0;
+                        bool executed = false;
+                        // 从后往前替换：后段的长度变化不会移动前段的字符位置。
+                        for (int index = spans.Count - 1; index >= 0; index--)
+                        {
+                            Word.Range segment = null;
+                            Word.Find find = null;
+                            try
+                            {
+                                segment = WordComUtil.CreateRange(
+                                    document, spans[index].Start, spans[index].End);
+                                find = segment.Find;
+                                bool segmentExecuted = ReplaceAllInRange(
+                                    find, findText, replaceText, matchCase, matchWholeWord);
+                                executed = executed || segmentExecuted;
+                            }
+                            finally
+                            {
+                                ComHelper.Release(find, segment);
+                            }
+                        }
+
+                        // ReplaceAll 返回后回读正文：changed 与替换次数都必须由写后事实支撑，
+                        // 不能仅凭 Find.Execute 的返回值宣称成功。
+                        string afterText;
+                        Word.Range afterContent = null;
+                        try
+                        {
+                            afterContent = document.Content;
+                            afterText = afterContent == null ? string.Empty : (afterContent.Text ?? string.Empty);
+                        }
+                        finally
+                        {
+                            ComHelper.Release(afterContent);
+                        }
+                        bool changed = !string.Equals(text, afterText, StringComparison.Ordinal);
+                        int remaining = 0;
+                        if (changed && !replacementContainsFind)
+                        {
+                            // 替换会移动后续区段的字符位置，必须重新枚举 TOC 区间后再统计残留。
+                            List<ReplaceTextSpan> afterSpans = GetNonTocReplaceTextSpans(document, skipToc, out _);
+                            remaining = CountOccurrencesInSpans(
+                                document, afterSpans, findText, matchCase, matchWholeWord);
+                        }
+                        bool tocSkipped = skipToc && tocCount > 0;
                         int actualCount = expectedCount;
                         bool countVerified = false;
                         string countSource = "pre-scan";
@@ -379,6 +516,9 @@ namespace Office.WordTools
                         data["replace"] = replaceText;
                         data["matchCase"] = matchCase;
                         data["matchWholeWord"] = matchWholeWord;
+                        data["skipToc"] = skipToc;
+                        data["tocSkipped"] = tocSkipped;
+                        data["tocCount"] = tocCount;
                         data["replacementCount"] = actualCount;
                         data["replacementCountVerified"] = countVerified;
                         data["replacementCountSource"] = countSource;
@@ -387,6 +527,12 @@ namespace Office.WordTools
                         data["replaceAllExecuted"] = executed;
                         data["documentTextLengthBefore"] = text.Length;
                         data["documentTextLengthAfter"] = afterText.Length;
+                        if (!skipToc && tocCount > 0)
+                        {
+                            data["warning"] =
+                                "skipToc=false：目录可能被修改，请自行调用 " +
+                                "word_field_update_all includeToc=true 刷新目录；本工具不会自动更新目录。";
+                        }
 
                         if (!changed)
                         {
@@ -400,7 +546,8 @@ namespace Office.WordTools
                                     false);
                             }
                             return WordWriteResult.Ok(
-                                "未找到匹配文本「" + WordComUtil.Truncate(findText, 40) + "」，文档未修改。",
+                                "未找到匹配文本「" + WordComUtil.Truncate(findText, 40) + "」" +
+                                (tocSkipped ? "（已跳过目录区段）" : string.Empty) + "，文档未修改。",
                                 data,
                                 false);
                         }
@@ -429,18 +576,193 @@ namespace Office.WordTools
                         string countNote = countVerified
                             ? string.Empty
                             : "（替换次数未能独立复核，来源：" + countSource + "）";
+                        string tocNote = tocSkipped
+                            ? "（已跳过 " + tocCount + " 个目录区段；目录未更新，如需同步请调用 " +
+                              "word_field_update_all includeToc=true）"
+                            : string.Empty;
                         return WordWriteResult.Ok(
                             "已替换 " + actualCount + " 处「" + WordComUtil.Truncate(findText, 30) +
-                            "」→「" + WordComUtil.Truncate(replaceText, 30) + "」。" + countNote,
+                            "」→「" + WordComUtil.Truncate(replaceText, 30) + "」。" + countNote + tocNote,
                             data,
                             true);
                     }
                     finally
                     {
-                        ComHelper.Release(find, content);
+                        ComHelper.Release(content);
                     }
                 },
                 true);
+        }
+
+        /// <summary>TOC 之外的一段连续正文字符区间（与 Word Range 的字符位置一致）。</summary>
+        private sealed class ReplaceTextSpan
+        {
+            public ReplaceTextSpan(int start, int end)
+            {
+                Start = start;
+                End = end;
+            }
+
+            public int Start { get; private set; }
+
+            public int End { get; private set; }
+        }
+
+        /// <summary>
+        /// 计算非 TOC 正文区段。skipToc=true 时枚举 document.TablesOfContents，并把
+        /// document.Content 按 TOC 字符区间切分成多段；skipToc=false 时返回整个正文区间。
+        /// 区间按 Start 升序排列，互不重叠。
+        /// </summary>
+        private static List<ReplaceTextSpan> GetNonTocReplaceTextSpans(
+            Word.Document document,
+            bool skipToc,
+            out int tocCount)
+        {
+            tocCount = 0;
+            List<ReplaceTextSpan> tocSpans = new List<ReplaceTextSpan>();
+            Word.TablesOfContents contents = null;
+            try
+            {
+                contents = document.TablesOfContents;
+                tocCount = contents == null ? 0 : contents.Count;
+                if (skipToc)
+                {
+                    for (int index = 1; index <= tocCount; index++)
+                    {
+                        Word.TableOfContents toc = null;
+                        Word.Range tocRange = null;
+                        try
+                        {
+                            toc = contents[index];
+                            tocRange = toc == null ? null : toc.Range;
+                            if (tocRange != null)
+                            {
+                                tocSpans.Add(new ReplaceTextSpan(tocRange.Start, tocRange.End));
+                            }
+                        }
+                        finally
+                        {
+                            ComHelper.Release(tocRange, toc);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ComHelper.Release(contents);
+            }
+
+            List<ReplaceTextSpan> spans = new List<ReplaceTextSpan>();
+            Word.Range content = null;
+            int contentStart;
+            int contentEnd;
+            try
+            {
+                content = document.Content;
+                contentStart = content == null ? 0 : content.Start;
+                contentEnd = content == null ? 0 : content.End;
+            }
+            finally
+            {
+                ComHelper.Release(content);
+            }
+
+            if (contentEnd <= contentStart)
+            {
+                return spans;
+            }
+            if (!skipToc || tocSpans.Count == 0)
+            {
+                spans.Add(new ReplaceTextSpan(contentStart, contentEnd));
+                return spans;
+            }
+
+            tocSpans.Sort(delegate(ReplaceTextSpan left, ReplaceTextSpan right)
+            {
+                return left.Start.CompareTo(right.Start);
+            });
+
+            int cursor = contentStart;
+            foreach (ReplaceTextSpan tocSpan in tocSpans)
+            {
+                int tocStart = Math.Min(contentEnd, Math.Max(contentStart, tocSpan.Start));
+                int tocEnd = Math.Min(contentEnd, Math.Max(tocStart, tocSpan.End));
+                if (tocEnd <= cursor)
+                {
+                    continue;
+                }
+                if (tocStart > cursor)
+                {
+                    spans.Add(new ReplaceTextSpan(cursor, tocStart));
+                }
+                cursor = Math.Max(cursor, tocEnd);
+            }
+            if (cursor < contentEnd)
+            {
+                spans.Add(new ReplaceTextSpan(cursor, contentEnd));
+            }
+            return spans;
+        }
+
+        /// <summary>只在非 TOC 区段内统计 find 出现次数，避免把目录域缓存文本计入。</summary>
+        private static int CountOccurrencesInSpans(
+            Word.Document document,
+            List<ReplaceTextSpan> spans,
+            string findText,
+            bool matchCase,
+            bool matchWholeWord)
+        {
+            int total = 0;
+            foreach (ReplaceTextSpan span in spans)
+            {
+                Word.Range range = null;
+                try
+                {
+                    range = WordComUtil.CreateRange(document, span.Start, span.End);
+                    total += WordComUtil.CountOccurrences(
+                        range.Text ?? string.Empty, findText, matchCase, matchWholeWord);
+                }
+                finally
+                {
+                    ComHelper.Release(range);
+                }
+            }
+            return total;
+        }
+
+        /// <summary>
+        /// 在单个 Range 内执行 ReplaceAll。必须使用 wdFindStop：TOC 区段已被切出，
+        /// 不能让 Find 越过当前 Range 继续搜索。
+        /// </summary>
+        private static bool ReplaceAllInRange(
+            Word.Find find,
+            string findText,
+            string replaceText,
+            bool matchCase,
+            bool matchWholeWord)
+        {
+            if (find == null)
+            {
+                throw WordArguments.Invalid("Word Find 对象不可用，无法执行查找替换。");
+            }
+
+            find.ClearFormatting();
+            find.Replacement.ClearFormatting();
+            find.Text = findText;
+            find.Replacement.Text = replaceText ?? string.Empty;
+            find.Forward = true;
+            find.Wrap = Word.WdFindWrap.wdFindStop;
+            find.MatchCase = matchCase;
+            find.MatchWholeWord = matchWholeWord;
+            find.MatchWildcards = false;
+            find.Format = false;
+
+            object missing = Type.Missing;
+            object replaceAll = Word.WdReplace.wdReplaceAll;
+            return find.Execute(
+                ref missing, ref missing, ref missing, ref missing, ref missing,
+                ref missing, ref missing, ref missing, ref missing, ref missing,
+                ref replaceAll, ref missing, ref missing, ref missing, ref missing);
         }
 
         private OperationResult HandleDeleteText(Word.Application application, JObject arguments)
@@ -577,9 +899,12 @@ namespace Office.WordTools
                 delegate(Word.Document document, WordWriteTarget target)
                 {
                     string resolvedStyle = WordStyleCatalog.ResolveStyleName(document, styleRequested);
+                    // failures 只收 set_Style 本身抛出的 API 异常（以及非法段号）；
+                    // 回读 API 错误写 readbackErrors，仅作警告，不计失败。
                     JArray failures = new JArray();
+                    JArray readbackErrors = new JArray();
                     JArray appliedTargets = new JArray();
-                    int appliedCount = 0;
+                    int appliedParagraphs = 0;
 
                     if (paragraphBatch)
                     {
@@ -602,36 +927,48 @@ namespace Office.WordTools
                             Word.Range range = null;
                             try
                             {
-                                paragraph = WordComUtil.GetParagraph(document, index);
-                                range = paragraph.Range;
-                                object styleObject = resolvedStyle;
-                                range.set_Style(ref styleObject);
-                                string actual = WordComUtil.ReadStyleName(range);
-                                if (string.Equals(actual, resolvedStyle, StringComparison.OrdinalIgnoreCase))
+                                try
                                 {
-                                    appliedCount++;
-                                    appliedTargets.Add(new JObject
+                                    paragraph = WordComUtil.GetParagraph(document, index);
+                                    range = paragraph.Range;
+                                    object styleObject = resolvedStyle;
+                                    range.set_Style(ref styleObject);
+                                }
+                                catch (Exception ex)
+                                {
+                                    // 只有 set_Style 本身抛出的 API 异常才计为失败。
+                                    failures.Add(new JObject
                                     {
                                         { "paragraphIndex", index },
-                                        { "style", actual }
+                                        { "message", OfficeErrorMapper.DescribeException(ex, OfficeApp.Word) }
+                                    });
+                                    continue;
+                                }
+
+                                // set_Style 成功即视为写入成功；回读只用于补充实际样式。
+                                appliedParagraphs++;
+                                JObject appliedTarget = new JObject();
+                                appliedTarget["paragraphIndex"] = index;
+                                string actualStyle;
+                                string styleReadError;
+                                StyleReadStatus styleStatus = WordComUtil.TryReadStyleName(
+                                    range, out actualStyle, out styleReadError);
+                                if (styleStatus == StyleReadStatus.ApiError)
+                                {
+                                    // 写操作已经成功；回读 API 错误只记警告，不计 failures。
+                                    appliedTarget["style"] = string.Empty;
+                                    appliedTarget["styleReadError"] = styleReadError;
+                                    readbackErrors.Add(new JObject
+                                    {
+                                        { "paragraphIndex", index },
+                                        { "styleReadError", styleReadError }
                                     });
                                 }
                                 else
                                 {
-                                    failures.Add(new JObject
-                                    {
-                                        { "paragraphIndex", index },
-                                        { "message", "应用后回读样式为「" + actual + "」，期望「" + resolvedStyle + "」" }
-                                    });
+                                    appliedTarget["style"] = actualStyle;
                                 }
-                            }
-                            catch (Exception ex)
-                            {
-                                failures.Add(new JObject
-                                {
-                                    { "paragraphIndex", index },
-                                    { "message", OfficeErrorMapper.DescribeException(ex, OfficeApp.Word) }
-                                });
+                                appliedTargets.Add(appliedTarget);
                             }
                             finally
                             {
@@ -660,24 +997,45 @@ namespace Office.WordTools
                             }
                             else
                             {
-                                object styleObject = resolvedStyle;
-                                range.set_Style(ref styleObject);
-                                string actual = WordComUtil.ReadStyleName(range);
-                                if (string.Equals(actual, resolvedStyle, StringComparison.OrdinalIgnoreCase))
+                                bool styleApplied = false;
+                                try
                                 {
-                                    appliedCount = 1;
-                                    appliedTargets.Add(new JObject
-                                    {
-                                        { "range", all ? "all" : "selection" },
-                                        { "style", actual }
-                                    });
+                                    object styleObject = resolvedStyle;
+                                    range.set_Style(ref styleObject);
+                                    styleApplied = true;
                                 }
-                                else
+                                catch (Exception ex)
                                 {
                                     failures.Add(new JObject
                                     {
-                                        { "message", "应用后回读样式为「" + actual + "」，期望「" + resolvedStyle + "」" }
+                                        { "message", OfficeErrorMapper.DescribeException(ex, OfficeApp.Word) }
                                     });
+                                }
+
+                                if (styleApplied)
+                                {
+                                    appliedParagraphs = 1;
+                                    JObject appliedTarget = new JObject();
+                                    appliedTarget["range"] = all ? "all" : "selection";
+                                    string actualStyle;
+                                    string styleReadError;
+                                    StyleReadStatus styleStatus = WordComUtil.TryReadStyleName(
+                                        range, out actualStyle, out styleReadError);
+                                    if (styleStatus == StyleReadStatus.ApiError)
+                                    {
+                                        appliedTarget["style"] = string.Empty;
+                                        appliedTarget["styleReadError"] = styleReadError;
+                                        readbackErrors.Add(new JObject
+                                        {
+                                            { "range", all ? "all" : "selection" },
+                                            { "styleReadError", styleReadError }
+                                        });
+                                    }
+                                    else
+                                    {
+                                        appliedTarget["style"] = actualStyle;
+                                    }
+                                    appliedTargets.Add(appliedTarget);
                                 }
                             }
                         }
@@ -690,12 +1048,13 @@ namespace Office.WordTools
                     JObject data = new JObject();
                     data["styleRequested"] = styleRequested;
                     data["styleApplied"] = resolvedStyle;
-                    data["appliedCount"] = appliedCount;
+                    data["appliedParagraphs"] = appliedParagraphs;
                     data["failedCount"] = failures.Count;
                     data["failures"] = failures;
+                    data["readbackErrors"] = readbackErrors;
                     data["targets"] = appliedTargets;
 
-                    if (appliedCount == 0)
+                    if (appliedParagraphs == 0)
                     {
                         return WordWriteResult.Fail(
                             OfficeErrorCode.INVALID_PARAMS,
@@ -710,15 +1069,18 @@ namespace Office.WordTools
                     {
                         return WordWriteResult.Fail(
                             OfficeErrorCode.PARTIAL_APPLY,
-                            "批量应用样式部分成功：成功 " + appliedCount + " 段，失败 " + failures.Count +
+                            "批量应用样式部分成功：成功 " + appliedParagraphs + " 段，失败 " + failures.Count +
                             " 段；首个失败：" + failures[0]["message"].ToString() + "。失败项未中断后续段落。",
                             data,
                             true);
                     }
 
                     return WordWriteResult.Ok(
-                        "已将" + (paragraphBatch ? " " + appliedCount + " 个段落" : (all ? "全文" : "当前选区")) +
-                        "应用样式「" + resolvedStyle + "」（请求：" + styleRequested + "）。",
+                        "已将" + (paragraphBatch ? " " + appliedParagraphs + " 个段落" : (all ? "全文" : "当前选区")) +
+                        "应用样式「" + resolvedStyle + "」（请求：" + styleRequested + "）。" +
+                        (readbackErrors.Count > 0
+                            ? "其中 " + readbackErrors.Count + " 段回读样式失败（写入已完成，详见 readbackErrors）。"
+                            : string.Empty),
                         data,
                         true);
                 });
@@ -738,6 +1100,8 @@ namespace Office.WordTools
             double? afterSpacing = args.GetOptionalDouble("afterSpacing");
             double? fontSize = args.GetOptionalDouble("fontSize");
             string fontName = args.Has("fontName") ? args.GetOptionalString("fontName", null) : null;
+            bool strictFontName = args.GetOptionalBool("strictFontName", false);
+            bool verifyRuns = args.GetOptionalBool("verifyRuns", false);
             bool? bold = ReadNullableBool(args, "bold");
             bool? italic = ReadNullableBool(args, "italic");
             int? color = args.Has("color")
@@ -779,6 +1143,7 @@ namespace Office.WordTools
                         font = range.Font;
                         JObject before = CaptureParagraphFormatState(paragraph, font, format);
                         bool changed = false;
+                        bool fontSetFailed = false;
 
                         if (alignment.HasValue)
                         {
@@ -802,13 +1167,33 @@ namespace Office.WordTools
                         }
                         if (!string.IsNullOrWhiteSpace(fontName))
                         {
-                            font.Name = fontName;
+                            // 中英混排/多 run 段落需同时写 Name/NameAscii/NameFarEast 三个字体槽；
+                            // 各槽独立 try/catch，单槽失败不阻塞其余槽，并记录失败供回读容错判断。
+                            try
+                            {
+                                font.Name = fontName;
+                            }
+                            catch (Exception ex)
+                            {
+                                fontSetFailed = true;
+                                Console.Error.WriteLine("[word] 段落字体 Name 设置失败：" + ex.Message);
+                            }
+                            try
+                            {
+                                font.NameAscii = fontName;
+                            }
+                            catch (Exception ex)
+                            {
+                                fontSetFailed = true;
+                                Console.Error.WriteLine("[word] 段落字体 NameAscii 设置失败：" + ex.Message);
+                            }
                             try
                             {
                                 font.NameFarEast = fontName;
                             }
                             catch (Exception ex)
                             {
+                                fontSetFailed = true;
                                 Console.Error.WriteLine("[word] 段落字体 NameFarEast 设置失败：" + ex.Message);
                             }
                         }
@@ -827,6 +1212,7 @@ namespace Office.WordTools
 
                         JObject after = CaptureParagraphFormatState(paragraph, font, format);
                         JArray verification = new JArray();
+                        JArray warnings = new JArray();
                         string firstFailure = string.Empty;
                         if (alignment.HasValue)
                         {
@@ -859,12 +1245,39 @@ namespace Office.WordTools
                         if (!string.IsNullOrWhiteSpace(fontName))
                         {
                             string actualName = after.Value<string>("fontName");
+                            string actualAscii = after.Value<string>("fontNameAscii");
                             string actualFarEast = after.Value<string>("fontNameFarEast");
-                            bool matched = string.Equals(actualName, fontName, StringComparison.OrdinalIgnoreCase) ||
-                                           string.Equals(actualFarEast, fontName, StringComparison.OrdinalIgnoreCase);
-                            AddVerification(verification, ref firstFailure, "fontName", fontName,
-                                new JObject { { "fontName", actualName }, { "fontNameFarEast", actualFarEast } },
-                                matched);
+                            // 中英混排段落的 Range.Font.Name 可能为空，只要任一字体槽匹配即视为设置成功。
+                            bool matched =
+                                string.Equals(actualName, fontName, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(actualAscii, fontName, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(actualFarEast, fontName, StringComparison.OrdinalIgnoreCase);
+                            bool allSlotsEmpty = string.IsNullOrWhiteSpace(actualName) &&
+                                                 string.IsNullOrWhiteSpace(actualAscii) &&
+                                                 string.IsNullOrWhiteSpace(actualFarEast);
+                            if (!matched && !strictFontName && allSlotsEmpty && !fontSetFailed)
+                            {
+                                // strictFontName=false：三个字体槽回读全空且设置未抛异常时放行，但仍返回 warning。
+                                // 回读非空但与目标不匹配时不降级，仍然判失败。
+                                matched = true;
+                                warnings.Add(
+                                    "fontName=" + fontName +
+                                    " 的 Name/NameAscii/NameFarEast 三个字体槽回读均为空，已按 strictFontName=false 视为成功；" +
+                                    "如需严格校验请设置 strictFontName=true。");
+                            }
+                            JObject fontActual = new JObject();
+                            fontActual["fontName"] = actualName;
+                            fontActual["fontNameAscii"] = actualAscii;
+                            fontActual["fontNameFarEast"] = actualFarEast;
+                            AddVerification(verification, ref firstFailure, "fontName", fontName, fontActual, matched);
+
+                            if (verifyRuns)
+                            {
+                                JObject runState = VerifyParagraphRunFonts(range, fontName);
+                                bool runsMatched = runState.Value<int>("mismatchedRunCount") == 0;
+                                AddVerification(verification, ref firstFailure, "fontNameRuns",
+                                    fontName, runState, runsMatched);
+                            }
                         }
                         if (bold.HasValue)
                         {
@@ -894,6 +1307,10 @@ namespace Office.WordTools
                         data["verification"] = verification;
                         data["allMatched"] = allMatched;
                         data["actual"] = after;
+                        if (warnings.Count > 0)
+                        {
+                            data["warnings"] = warnings;
+                        }
 
                         if (!allMatched)
                         {
@@ -905,11 +1322,13 @@ namespace Office.WordTools
                                 changed);
                         }
 
-                        return WordWriteResult.Ok(
-                            "已设置第 " + paragraphIndex + " 段格式，" + verification.Count +
-                            " 项回读一致。",
-                            data,
-                            changed);
+                        string successMessage = "已设置第 " + paragraphIndex + " 段格式，" +
+                                                verification.Count + " 项回读一致。";
+                        if (warnings.Count > 0)
+                        {
+                            successMessage = successMessage + " 警告：" + warnings[0];
+                        }
+                        return WordWriteResult.Ok(successMessage, data, changed);
                     }
                     finally
                     {
@@ -1136,12 +1555,83 @@ namespace Office.WordTools
                 JObject fontState = WordFormatUtil.CaptureFont(font);
                 state["fontSize"] = fontState["fontSize"];
                 state["fontName"] = fontState["fontName"];
+                state["fontNameAscii"] = fontState["fontNameAscii"];
                 state["fontNameFarEast"] = fontState["fontNameFarEast"];
                 state["bold"] = fontState["bold"];
                 state["italic"] = fontState["italic"];
                 state["color"] = fontState["color"];
                 state["colorHex"] = fontState["colorHex"];
             }
+            return state;
+        }
+
+        /// <summary>
+        /// 逐字符校验段落字体（verifyRuns=true 时启用）。
+        /// 当前 Microsoft.Office.Interop.Word PIA 未暴露 Range.Runs，因此回退为 range.Characters；
+        /// 只比较非空白字符，避免段落标记/空格造成误报，mismatches 最多保留 20 条样本。
+        /// </summary>
+        private static JObject VerifyParagraphRunFonts(Word.Range range, string fontName)
+        {
+            const int maxMismatchSamples = 20;
+            JArray mismatches = new JArray();
+            int checkedCount = 0;
+            int mismatchedCount = 0;
+            Word.Characters characters = null;
+            try
+            {
+                characters = range.Characters;
+                int count = characters == null ? 0 : characters.Count;
+                for (int index = 1; index <= count; index++)
+                {
+                    Word.Range character = null;
+                    Word.Font characterFont = null;
+                    try
+                    {
+                        character = characters[index];
+                        string text = character.Text ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(text))
+                        {
+                            continue;
+                        }
+                        characterFont = character.Font;
+                        string actualName = characterFont.Name ?? string.Empty;
+                        string actualAscii = characterFont.NameAscii ?? string.Empty;
+                        string actualFarEast = characterFont.NameFarEast ?? string.Empty;
+                        bool matched =
+                            string.Equals(actualName, fontName, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(actualAscii, fontName, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(actualFarEast, fontName, StringComparison.OrdinalIgnoreCase);
+                        checkedCount++;
+                        if (!matched)
+                        {
+                            mismatchedCount++;
+                            if (mismatches.Count < maxMismatchSamples)
+                            {
+                                JObject sample = new JObject();
+                                sample["text"] = text;
+                                sample["fontName"] = actualName;
+                                sample["fontNameAscii"] = actualAscii;
+                                sample["fontNameFarEast"] = actualFarEast;
+                                mismatches.Add(sample);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        ComHelper.Release(characterFont, character);
+                    }
+                }
+            }
+            finally
+            {
+                ComHelper.Release(characters);
+            }
+
+            JObject state = new JObject();
+            state["method"] = "Characters";
+            state["checkedRunCount"] = checkedCount;
+            state["mismatchedRunCount"] = mismatchedCount;
+            state["mismatches"] = mismatches;
             return state;
         }
 

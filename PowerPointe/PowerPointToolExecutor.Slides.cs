@@ -92,7 +92,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, slides, presentation);
+                ComHelper.Release(slide, slides);
             }
         }
 
@@ -168,10 +168,9 @@ namespace PowerPointe
                         partialData["warnings"] = warnings;
                         partialData["failedIndex"] = index;
                         return OperationResult.PartialApplied(
-                            created,
                             "第 " + (index + 1).ToString() + " 页创建失败：" + ex.Message +
-                            "；已创建的 " + created.ToString() + " 页不会自动删除。",
-                            ObservationFor("write", "批量创建幻灯片只完成 " + created.ToString() + " 页。", true),
+                            "；已创建的幻灯片不会自动删除。",
+                            ObservationFor("write", "批量创建幻灯片中途失败，部分幻灯片可能已创建。", true),
                             partialData);
                     }
                     finally
@@ -197,7 +196,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slides, presentation);
+                ComHelper.Release(slides);
             }
         }
 
@@ -241,7 +240,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, slides, presentation);
+                ComHelper.Release(slide, slides);
             }
         }
 
@@ -284,7 +283,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(pasted, slide, slides, presentation);
+                ComHelper.Release(pasted, slide, slides);
             }
         }
 
@@ -326,7 +325,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, slides, presentation);
+                ComHelper.Release(slide, slides);
             }
         }
 
@@ -365,7 +364,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 

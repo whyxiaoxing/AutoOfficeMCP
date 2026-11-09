@@ -201,7 +201,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
                 if (!string.IsNullOrWhiteSpace(downloadedFile))
                 {
                     TryDeleteFile(downloadedFile);
@@ -358,7 +358,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
             }
         }
 
@@ -479,7 +479,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 
@@ -734,7 +734,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
             }
         }
 
@@ -788,7 +788,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
             }
         }
 
@@ -877,7 +877,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(shape, slide, presentation);
+                ComHelper.Release(shape, slide);
             }
         }
 
@@ -1022,7 +1022,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(rangeObject, worksheetObject, workbookObject, chartDataObject, shape, slide, presentation);
+                ComHelper.Release(rangeObject, worksheetObject, workbookObject, chartDataObject, shape, slide);
             }
         }
 
@@ -1165,7 +1165,7 @@ namespace PowerPointe
             }
             finally
             {
-                ComHelper.Release(slide, presentation);
+                ComHelper.Release(slide);
             }
         }
 

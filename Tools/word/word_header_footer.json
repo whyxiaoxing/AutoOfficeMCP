@@ -1,11 +1,22 @@
 {
   "id": "word_header_footer",
   "name": "word_header_footer",
-  "description": "设置页眉/页脚文本与页码域。pageNumbers 支持 none/page/x/xOfY/pageOfPages/第X页共Y页；pageNumberTarget=header/footer；headerType=primary/first/even。返回域数量和回读文本。示例：word_header_footer {\"footerText\":\"内部资料\",\"pageNumbers\":\"第X页共Y页\",\"pageNumberTarget\":\"footer\"}",
   "appType": "word",
   "category": "write",
-  "riskLevel": "medium",
   "parameters": [
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+    },
+    {
+      "name": "savePolicy",
+      "type": "string",
+      "enum": ["none", "save"],
+      "required": false,
+      "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。"
+    },
     {
       "name": "headerText",
       "type": "string",
@@ -22,7 +33,19 @@
       "name": "pageNumbers",
       "type": "string",
       "required": false,
-      "description": "none/page/x/xOfY/pageOfPages/第X页共Y页。"
+      "description": "none/page/x/xOfY/pageOfPages/第X页共Y页。none 只清理本工具写入的 AUTOOFMCP_PAGENUMBERS 页码块，不动用户自有页码域。"
+    },
+    {
+      "name": "replaceExisting",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 true：请求页码时先清理旧的工具页码块再写入新模板，避免 PAGE/NUMPAGES 域叠加。false 保留旧追加行为。"
+    },
+    {
+      "name": "clearForeignPageFields",
+      "type": "boolean",
+      "required": false,
+      "description": "默认 false：不删除用户自有的 PAGE/NUMPAGES/SECTIONPAGES 域；显式 true 才全量倒序清理这些页码域。"
     },
     {
       "name": "pageNumberTarget",
@@ -46,7 +69,7 @@
       "name": "linkToPrevious",
       "type": "boolean",
       "required": false,
-      "description": "是否链接到上一节页眉页脚。"
+      "description": "是否链接到上一节页眉页脚。省略时保持现状；读取到 LinkToPrevious=true 时写入自动解析到拥有 part 的 owner 节，只写 owner。需要当前节独立页眉页脚时显式传 false（写入前先解链并创建独立 part）。逐节设置页脚前先判断链接状态。"
     }
   ]
 }

@@ -1,12 +1,12 @@
 {
   "id": "ppt_delete_animation",
   "name": "ppt_delete_animation",
-  "description": "【高危】删除指定页的动画。可用 animationIndex（1 基动画序号，来自 ppt_list_animations 的 order）删除单个动画，或用 shapeId 删除该形状的全部动画；至少提供其中一个，并必须显式 confirm=true。返回删除数量、删除前后动画总数。示例：ppt_delete_animation {\"slideIndex\":1,\"shapeId\":12,\"confirm\":true}。",
   "appType": "ppt",
   "category": "样式和动画",
-  "riskLevel": "high",
   "parameters": [
-    { "name": "slideIndex", "type": "integer", "required": false, "description": "幻灯片索引：省略/-1=当前页，0=第一页，1..N=1 基索引。" },
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
     { "name": "animationIndex", "type": "integer", "required": false, "description": "1 基动画序号（ppt_list_animations 的 order）；与 shapeId 至少提供一个。" },
     { "name": "shapeId", "type": "integer", "required": false, "description": "目标形状 id；提供时删除该形状的全部动画。" },
     { "name": "confirm", "type": "boolean", "required": false, "description": "必须为 true 才会删除动画。" }
