@@ -1,7 +1,7 @@
 ---
 name: autoofficemcp
 description: 工具获取、文件上下载、MCP状态查询
-MCP_IP: 127.0.0.1:8010
+MCP_IP: 
 ---
 
 # 调用流程
