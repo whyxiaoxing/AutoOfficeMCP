@@ -129,9 +129,6 @@ namespace Office.Parallel
         [JsonProperty("saveSkippedReason")]
         public string SaveSkippedReason { get; set; }
 
-        [JsonProperty("undoNodesRemoved")]
-        public int UndoNodesRemoved { get; set; }
-
         [JsonProperty("saveVerified")]
         public bool SaveVerified { get; set; }
 
@@ -197,6 +194,10 @@ namespace Office.Parallel
         [JsonProperty("officePid")]
         public int OfficePid { get; set; }
 
+        /// <summary>officePid 是否为 worker 自建实例；true 时网关才允许在作业超时后强杀。</summary>
+        [JsonProperty("applicationOwned")]
+        public bool ApplicationOwned { get; set; }
+
         [JsonProperty("timestampUtc")]
         public string TimestampUtc { get; set; }
 
@@ -208,6 +209,7 @@ namespace Office.Parallel
             UserId = string.Empty;
             App = string.Empty;
             OfficePid = 0;
+            ApplicationOwned = false;
             TimestampUtc = string.Empty;
         }
     }

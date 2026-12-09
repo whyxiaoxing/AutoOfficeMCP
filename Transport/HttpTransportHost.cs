@@ -917,7 +917,7 @@ namespace AutoOfficeMCP.Transport
                 return;
             }
 
-            bool overwrite = GetQueryBool(request, "overwrite") || GetQueryBool(request, "confirm");
+            bool overwrite = GetQueryBool(request, "overwrite");
             if (File.Exists(fullPath) && !overwrite)
             {
                 await WriteJsonAsync(response, 409,
@@ -1529,7 +1529,7 @@ namespace AutoOfficeMCP.Transport
             {
                 if (FixedTimeEquals(provided, pair.Key))
                 {
-                    userId = string.IsNullOrWhiteSpace(pair.Value) ? "user" : pair.Value;
+                    userId = pair.Value;
                     return true;
                 }
             }

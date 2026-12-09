@@ -315,13 +315,6 @@ namespace Office.Parallel
                                "」；创建/对比请使用单工具调用。";
                 return false;
             }
-            if (string.Equals(tool, "ppt_execute_vba", StringComparison.OrdinalIgnoreCase))
-            {
-                errorMessage = "items[" + index.ToString(CultureInfo.InvariantCulture) +
-                               "].tool 不允许使用 ppt_execute_vba：PowerPoint COM 无法超时中断已执行的 VBA，" +
-                               "会挂住池内 PowerPoint 实例。请在主会话直接调用并自行确认风险。";
-                return false;
-            }
             if (ParallelDispatcher.ToolExists != null)
             {
                 bool exists;

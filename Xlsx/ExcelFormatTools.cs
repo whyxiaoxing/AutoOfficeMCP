@@ -80,9 +80,6 @@ namespace Xlsx
                         "已格式化图表「" + chartName + "」。",
                         true);
                     chartObservation.AddTargetRef(ExcelComSupport.FullAddress(worksheet.Name, chartName));
-                    ExcelUndoScope.RecordUnavailable(
-                        chartData,
-                        "图表对象属性不在单元格区域快照范围内，未登记自动撤销。");
                     return OperationResult.Succeed(
                         "已格式化图表「" + chartName + "」。",
                         chartData,
@@ -102,7 +99,6 @@ namespace Xlsx
                 try
                 {
                     string rangeAddress = targetRange.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(workbook, worksheet, targetRange, rangeAddress);
                     ApplyCellFormat(targetRange, arguments);
 
                     string targetRef = ExcelComSupport.FullAddress(worksheet.Name, rangeAddress);
@@ -118,17 +114,6 @@ namespace Xlsx
                     data["sheetDefaulted"] = sheetDefaulted;
                     data["address"] = rangeAddress;
                     data["style"] = ExcelArgumentReader.GetString(arguments, "style");
-
-                    undo.Complete(
-                        workbook,
-                        worksheet,
-                        targetRange,
-                        rangeAddress,
-                        true,
-                        "格式化区域 " + targetRef,
-                        observation,
-                        data,
-                        "区域快照只保存值/公式/数字格式，字体、填充、边框等视觉格式不会被自动撤销。");
 
                     return OperationResult.Succeed(
                         "已格式化 " + targetRef + "。",
@@ -431,9 +416,6 @@ namespace Xlsx
                 "已在 " + targetRef + " 创建图表。",
                 true);
             observation.AddTargetRef(targetRef);
-            ExcelUndoScope.RecordUnavailable(
-                chartInfo,
-                "图表对象状态不在单元格区域快照范围内，未登记自动撤销。");
 
             return OperationResult.Succeed("图表已创建：" + targetRef + "。", chartInfo, observation);
         }

@@ -1067,12 +1067,12 @@ namespace Office.WordTools
         {
             if (position == "start")
             {
-                return new WordWriteTarget(0, 0, "文档开头", "Word:Image", false, true);
+                return new WordWriteTarget(0, 0, "文档开头", "Word:Image");
             }
             if (position == "end")
             {
                 int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
-                return new WordWriteTarget(end, end, "文档末尾", "Word:Image", false, true);
+                return new WordWriteTarget(end, end, "文档末尾", "Word:Image");
             }
             if (position == "paragraph")
             {
@@ -1080,8 +1080,7 @@ namespace Office.WordTools
                 return WordWriteTargets.Paragraph(
                     document,
                     paragraphIndex.Value,
-                    "Word:Paragraph:" + paragraphIndex.Value,
-                    true);
+                    "Word:Paragraph:" + paragraphIndex.Value);
             }
             Word.Selection selection = null;
             Word.Range range = null;
@@ -1093,7 +1092,7 @@ namespace Office.WordTools
                 {
                     throw WordArguments.Invalid("position=cursor 时没有有效选区，无法插入图片。");
                 }
-                return new WordWriteTarget(range.Start, range.Start, "当前光标位置", "Word:Image", false, true);
+                return new WordWriteTarget(range.Start, range.Start, "当前光标位置", "Word:Image");
             }
             finally
             {

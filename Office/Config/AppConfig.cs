@@ -176,6 +176,7 @@ namespace Office.Config
             get { return GetBool("office.ppt.visible", true); }
         }
 
+
         public int SessionTimeoutSec
         {
             get { return GetInt("session.timeoutSec", 120); }
@@ -320,11 +321,6 @@ namespace Office.Config
             }
         }
 
-        public int WorkerMaxWorkersPerUser
-        {
-            get { return GetInt("worker.maxWorkersPerUser", 1); }
-        }
-
         public int WorkerMemoryLimitMb
         {
             get { return GetInt("worker.memoryLimitMb", 0); }
@@ -369,26 +365,10 @@ namespace Office.Config
             get { return Math.Max(60, GetInt("worker.fileLockTtlSec", 3600)); }
         }
 
-        /// <summary>文件锁提供者：file（默认，锁文件）/ sql（SQL Server 分布式锁）。</summary>
-        public string WorkerFileLockProvider
-        {
-            get
-            {
-                string value = GetString("worker.fileLockProvider", "file").Trim().ToLowerInvariant();
-                return string.Equals(value, "sql", StringComparison.Ordinal) ? "sql" : "file";
-            }
-        }
-
         /// <summary>锁文件根目录；留空使用 %TEMP%\AutoOfficeMCP\locks，可填 UNC 共享路径实现多机互斥。</summary>
         public string WorkerFileLockRoot
         {
             get { return GetString("worker.fileLockRoot", string.Empty).Trim(); }
-        }
-
-        /// <summary>SQL Server 分布式锁连接字符串；仅 fileLockProvider=sql 时使用。</summary>
-        public string WorkerSqlLockConnectionString
-        {
-            get { return GetString("worker.sqlLockConnectionString", string.Empty).Trim(); }
         }
 
         /// <summary>是否允许使用剪贴板的工具；默认 false（T11 多进程安全）。</summary>

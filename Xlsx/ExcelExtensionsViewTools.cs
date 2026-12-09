@@ -234,9 +234,6 @@ namespace Xlsx
                 data["before"] = before;
                 data["after"] = after;
                 data["warnings"] = new JArray(warnings.ToArray());
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "打印设置属于工作表页面元数据，区域快照无法撤销。");
 
                 if (warnings.Count > 0)
                 {
@@ -534,9 +531,6 @@ namespace Xlsx
                 resultData["address"] = context.Range.AddressLocal();
                 resultData["changedCount"] = changedCount;
                 resultData["skippedCount"] = skippedCount;
-                ExcelUndoScope.RecordUnavailable(
-                    resultData,
-                    "批注内容不在区域快照中，未登记自动撤销。");
                 return OperationResult.Succeed(
                     "批注操作完成：" + changedCount + " 处已修改。",
                     resultData,

@@ -436,7 +436,6 @@ namespace Office.WordTools
             WordArguments args = new WordArguments(arguments);
             string requestedDirectory = args.RequireString("outputDirectory");
             string prefix = args.GetOptionalString("prefix", "image");
-            bool confirm = args.GetOptionalBool("confirm", false);
             bool includeInline = args.GetOptionalBool("includeInline", true);
             bool includeFloating = args.GetOptionalBool("includeFloating", true);
             int maxImages = args.GetOptionalInt("maxImages", 500);
@@ -578,25 +577,6 @@ namespace Office.WordTools
                                 (index + 1).ToString("000", CultureInfo.InvariantCulture) +
                                 extension.ToLowerInvariant();
                             targetPaths.Add(Path.Combine(outputDirectory, fileName));
-                        }
-
-                        JArray collisions = new JArray();
-                        foreach (string targetPath in targetPaths)
-                        {
-                            if (File.Exists(targetPath))
-                            {
-                                collisions.Add(targetPath);
-                            }
-                        }
-                        if (collisions.Count > 0 && !confirm)
-                        {
-                            JObject collisionData = new JObject();
-                            collisionData["outputDirectory"] = outputDirectory;
-                            collisionData["collisions"] = collisions;
-                            return OperationResult.Cancelled(
-                                "输出目录中已有 " + collisions.Count +
-                                " 个同名图片文件，未覆盖。如需覆盖，请显式传 confirm=true。首个冲突：" +
-                                collisions[0].ToString());
                         }
 
                         JArray images = new JArray();
@@ -1036,7 +1016,7 @@ namespace Office.WordTools
                                 anchorInTable = true;
                             }
                             return WordWriteTargets.Paragraph(
-                                document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                                document, paragraphIndex, "Word:Paragraph:" + paragraphIndex);
                         }
                         finally
                         {

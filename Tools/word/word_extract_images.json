@@ -8,7 +8,7 @@
       "name": "file",
       "type": "string",
       "required": true,
-      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 打开；同一文件的连续调用复用同一 worker 与已打开的文档（文档在 worker 空闲超时或退出时释放）。"
     },
     {
       "name": "savePolicy",
@@ -28,12 +28,6 @@
       "type": "string",
       "required": false,
       "description": "输出文件名前缀，默认 image；最终文件名为 前缀_001.png 等。"
-    },
-    {
-      "name": "confirm",
-      "type": "boolean",
-      "required": false,
-      "description": "输出目录已有同名文件时必须为 true；否则返回 CANCELLED 且不覆盖。"
     },
     {
       "name": "includeInline",

@@ -107,7 +107,6 @@ namespace Xlsx
                     int heightsCopied = 0;
                     int conditionalFormatsCopied = 0;
                     int conditionalFormatsSkipped = 0;
-                    ExcelUndoScope pasteUndo = null;
                     try
                     {
                         string sizeError = ResolvePasteDestination(
@@ -192,11 +191,6 @@ namespace Xlsx
                                 }
                             }
 
-                            pasteUndo = ExcelUndoScope.Capture(
-                                target.Workbook,
-                                target.Worksheet,
-                                destination,
-                                destination.AddressLocal());
                             application.Guard(delegate { destination.Value2 = result; });
                             appliedCells = destinationRows * destinationColumns;
 
@@ -286,11 +280,6 @@ namespace Xlsx
                                 }
                             }
 
-                            pasteUndo = ExcelUndoScope.Capture(
-                                target.Workbook,
-                                target.Worksheet,
-                                destination,
-                                destination.AddressLocal());
                             application.Guard(delegate { destination.Formula = result; });
                             appliedCells = destinationRows * destinationColumns;
                         }
@@ -302,11 +291,6 @@ namespace Xlsx
                                     OfficeErrorCode.INVALID_PARAMS,
                                     "格式逐单元格复制上限为 20000 单元格，请缩小 targetRange。");
                             }
-                            pasteUndo = ExcelUndoScope.Capture(
-                                target.Workbook,
-                                target.Worksheet,
-                                destination,
-                                destination.AddressLocal());
                             string copyError = CopyFormatCore(
                                 source.Range,
                                 destination,
@@ -360,25 +344,6 @@ namespace Xlsx
                             heightsCopied,
                             conditionalFormatsCopied,
                             conditionalFormatsSkipped);
-                        if (pasteUndo != null)
-                        {
-                            pasteUndo.Complete(
-                                target.Workbook,
-                                target.Worksheet,
-                                destination,
-                                destination.AddressLocal(),
-                                true,
-                                "选择性粘贴 " + mode + " " + targetRef,
-                                observation,
-                                data,
-                                "选择性粘贴只登记目标区域值/公式/数字格式快照；字体、填充、边框、行高列宽与条件格式不在撤销范围内。");
-                        }
-                        else
-                        {
-                            ExcelUndoScope.RecordUnavailable(
-                                data,
-                                "选择性粘贴未发生可快照的内容变化，未登记自动撤销。");
-                        }
 
                         return OperationResult.Succeed(
                             "选择性粘贴完成：" + targetRef + "（" + mode + "）。",
@@ -429,9 +394,6 @@ namespace Xlsx
                 succeededCells > 0 || formattedCells > 0);
             observation.AddTargetRef(
                 ExcelComSupport.FullAddress(target.SheetName, destination.AddressLocal()));
-            ExcelUndoScope.RecordUnavailable(
-                data,
-                "已应用的部分格式/值不会自动回滚；请对照 formattedCells/appliedCells 人工检查。");
             return OperationResult.PartialApplied(
                 "已应用的部分单元格/格式不会自动回滚；" + error,
                 observation,
@@ -903,7 +865,6 @@ namespace Xlsx
                 data["convertedCells"] = 0;
                 if (formulaCells == 0)
                 {
-                    ExcelUndoScope.RecordUnavailable(data, "没有公式，无需撤销。");
                     Observation unchanged = Observation.Create(
                         "formula_to_value",
                         "目标区域没有公式，未做修改。",
@@ -915,11 +876,6 @@ namespace Xlsx
 
                 object[,] values = ExcelComSupport.ReadMatrix(context.Range, rows, columns);
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
                 application.Guard(delegate { context.Range.Value2 = values; });
 
                 object[,] afterFormulas = ExcelComSupport.NormalizeMatrix(
@@ -948,17 +904,6 @@ namespace Xlsx
                     "已把 " + data.Value<int>("convertedCells") + " 个公式固化为值：" + targetRef + "。",
                     data.Value<int>("convertedCells") > 0);
                 observation.AddTargetRef(targetRef);
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "公式固化为值 " + targetRef,
-                    observation,
-                    data,
-                    "公式固化会删除公式文本；自动撤销仅恢复值/公式/数字格式，不恢复依赖此公式的图表/数据验证引用。");
 
                 if (remainingFormulas > 0)
                 {
@@ -1040,11 +985,6 @@ namespace Xlsx
                                 "格式逐单元格复制上限为 20000 单元格，请缩小 targetRange。");
                         }
 
-                        ExcelUndoScope undo = ExcelUndoScope.Capture(
-                            target.Workbook,
-                            target.Worksheet,
-                            destination,
-                            destination.AddressLocal());
                         int formattedCells;
                         int widthsCopied;
                         int heightsCopied;
@@ -1078,9 +1018,6 @@ namespace Xlsx
 
                         if (copyError.Length > 0)
                         {
-                            ExcelUndoScope.RecordUnavailable(
-                                data,
-                                "已复制的部分格式不会自动回滚；请对照 formattedCells 人工检查。");
                             Observation partialObservation = Observation.Create(
                                 "copy_format",
                                 "格式复制部分完成：" + copyError,
@@ -1092,9 +1029,6 @@ namespace Xlsx
                                 data);
                         }
 
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "逐单元格复制字体/填充/边框/行高列宽不在区域快照中，未登记完整自动撤销；数字格式已随快照恢复。");
                         Observation observation = Observation.Create(
                             "copy_format",
                             "已复制格式到 " + targetRef + "（" + formattedCells + " 个单元格）。",
@@ -1164,9 +1098,6 @@ namespace Xlsx
                     data["address"] = context.Range.AddressLocal();
                     data["removedCount"] = Math.Max(0, before - after);
                     data["remainingCount"] = after;
-                    ExcelUndoScope.RecordUnavailable(
-                        data,
-                        "超链接不在区域快照中，未登记自动撤销。");
                     Observation observation = Observation.Create(
                         "hyperlink_manage",
                         "已清除 " + data.Value<int>("removedCount") + " 个超链接。",
@@ -1223,11 +1154,6 @@ namespace Xlsx
                 try
                 {
                     anchor = (Excel.Range)context.Range.Cells[1, 1];
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        context.Workbook,
-                        context.Worksheet,
-                        anchor,
-                        anchor.AddressLocal());
                     application.Guard(delegate
                     {
                         if (ReadHyperlinkCount(anchor) > 0)
@@ -1254,16 +1180,6 @@ namespace Xlsx
                         true);
                     observation.AddTargetRef(
                         ExcelComSupport.FullAddress(context.SheetName, anchor.AddressLocal()));
-                    undo.Complete(
-                        context.Workbook,
-                        context.Worksheet,
-                        anchor,
-                        anchor.AddressLocal(),
-                        true,
-                        "设置超链接 " + anchor.AddressLocal(),
-                        observation,
-                        data,
-                        "超链接对象不在区域快照中，未登记完整自动撤销。");
                     return OperationResult.Succeed("超链接已设置。", data, observation);
                 }
                 finally
@@ -1314,7 +1230,6 @@ namespace Xlsx
             data["address"] = context.Range.AddressLocal();
             data["count"] = items.Count;
             data["hyperlinks"] = items;
-            ExcelUndoScope.RecordUnavailable(data, "超链接列举为只读操作，无需撤销。");
             Observation observation = Observation.Create(
                 "hyperlink_manage",
                 "已列出 " + items.Count + " 个超链接。",
@@ -1530,7 +1445,6 @@ namespace Xlsx
                 data["mergedCells"] = mergedCells;
                 data["scannedCells"] = scanned;
                 data["truncated"] = truncated;
-                ExcelUndoScope.RecordUnavailable(data, "合并单元格列举为只读操作，无需撤销。");
                 Observation observation = Observation.Create(
                     "list_merged_cells",
                     "已列出 " + mergedCells.Count + " 个合并区域。",

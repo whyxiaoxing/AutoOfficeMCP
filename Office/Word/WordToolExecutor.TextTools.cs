@@ -51,12 +51,12 @@ namespace Office.WordTools
                 {
                     if (position == "start")
                     {
-                        return new WordWriteTarget(0, 0, "文档开头", "Word:DocumentStart", true, false);
+                        return new WordWriteTarget(0, 0, "文档开头", "Word:DocumentStart");
                     }
                     if (position == "end")
                     {
                         int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
-                        return new WordWriteTarget(end, end, "文档末尾", "Word:DocumentEnd", true, false);
+                        return new WordWriteTarget(end, end, "文档末尾", "Word:DocumentEnd");
                     }
                     if (position == "paragraph")
                     {
@@ -71,16 +71,14 @@ namespace Office.WordTools
                                 start,
                                 start,
                                 "第 " + paragraphIndex.Value + " 段起点",
-                                "Word:Paragraph:" + paragraphIndex.Value,
-                                true,
-                                false);
+                                "Word:Paragraph:" + paragraphIndex.Value);
                         }
                         finally
                         {
                             ComHelper.Release(range, paragraph);
                         }
                     }
-                    return WordWriteTargets.Selection(application, "当前光标位置", "Word:Selection", false, false);
+                    return WordWriteTargets.Selection(application, "当前光标位置", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -175,7 +173,6 @@ namespace Office.WordTools
                                       normalized.Length + " 个字符。"
                                     : "已在光标处写入 " + normalized.Length + " 个字符。"));
                         WordWriteResult result = WordWriteResult.Ok(message, data, normalized.Length > 0);
-                        result.WithAfterRange(afterStart, afterEnd);
                         result.AddTargetRef(position == "cursor"
                             ? "Word:Selection"
                             : (position == "paragraph"
@@ -293,7 +290,6 @@ namespace Office.WordTools
                     "range 只支持 selection/all，收到 " + rangeMode + "。");
             }
             bool all = rangeMode == "all" || rangeMode == "document" || rangeMode == "全文";
-            bool snapshotCapable = !request.HighlightColor.HasValue;
 
             return RunWriteTool(
                 application,
@@ -308,8 +304,7 @@ namespace Office.WordTools
                         {
                             content = document.Content;
                             return new WordWriteTarget(
-                                content.Start, content.End, "全文", "Word:Document",
-                                snapshotCapable, false);
+                                content.Start, content.End, "全文", "Word:Document");
                         }
                         finally
                         {
@@ -327,8 +322,7 @@ namespace Office.WordTools
                             throw WordArguments.Invalid("当前没有有效选区，无法设置字体格式。");
                         }
                         return new WordWriteTarget(
-                            range.Start, range.End, "当前选区", "Word:Selection",
-                            snapshotCapable, false);
+                            range.Start, range.End, "当前选区", "Word:Selection");
                     }
                     finally
                     {
@@ -410,7 +404,7 @@ namespace Office.WordTools
                 delegate(Word.Document document)
                 {
                     return WordWriteTargets.Document(
-                        document, "文档正文", "Word:Document", true, false);
+                        document, "文档正文", "Word:Document");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -590,8 +584,7 @@ namespace Office.WordTools
                     {
                         ComHelper.Release(content);
                     }
-                },
-                true);
+                });
         }
 
         /// <summary>TOC 之外的一段连续正文字符区间（与 Word Range 的字符位置一致）。</summary>
@@ -791,8 +784,7 @@ namespace Office.WordTools
                         {
                             content = document.Content;
                             return new WordWriteTarget(
-                                content.Start, content.End, "全文", "Word:Document",
-                                WordComUtil.IsPlainTextRange(content), false);
+                                content.Start, content.End, "全文", "Word:Document");
                         }
                         finally
                         {
@@ -800,7 +792,7 @@ namespace Office.WordTools
                         }
                     }
                     return WordWriteTargets.Selection(
-                        application, "当前选区", "Word:Selection", true, false);
+                        application, "当前选区", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -845,7 +837,6 @@ namespace Office.WordTools
                                 "已删除" + (all ? "全文" : "当前选区") + " " + deletedCharacters + " 个字符。",
                                 data,
                                 true);
-                        result.WithAfterRange(target.Start, target.Start);
                         return result;
                     }
                     finally
@@ -891,10 +882,10 @@ namespace Office.WordTools
                     if (all)
                     {
                         return WordWriteTargets.Document(
-                            document, "全文", "Word:Document", false, true);
+                            document, "全文", "Word:Document");
                     }
                     return WordWriteTargets.Selection(
-                        application, "当前选区", "Word:Selection", false, true);
+                        application, "当前选区", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -1127,7 +1118,7 @@ namespace Office.WordTools
                 {
                     WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
                     return WordWriteTargets.Paragraph(
-                        document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                        document, paragraphIndex, "Word:Paragraph:" + paragraphIndex);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -1358,10 +1349,10 @@ namespace Office.WordTools
                 {
                     if (all)
                     {
-                        return WordWriteTargets.Document(document, "全文", "Word:Document", false, true);
+                        return WordWriteTargets.Document(document, "全文", "Word:Document");
                     }
                     return WordWriteTargets.Selection(
-                        application, "当前选区", "Word:Selection", false, true);
+                        application, "当前选区", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -1442,7 +1433,7 @@ namespace Office.WordTools
                 {
                     WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
                     return WordWriteTargets.Paragraph(
-                        document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                        document, paragraphIndex, "Word:Paragraph:" + paragraphIndex);
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {

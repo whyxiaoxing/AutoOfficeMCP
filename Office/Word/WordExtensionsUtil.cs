@@ -539,11 +539,10 @@ namespace Office.WordTools
             }
         }
 
-        /// <summary>把输出文件路径规范化并做覆盖守卫；返回 null 表示可以写入。</summary>
+        /// <summary>把输出文件路径规范化；目标已存在时直接覆盖。返回 null 表示可以写入。</summary>
         public static OperationResult PrepareOutputFile(
             string requestedPath,
             string defaultExtension,
-            bool confirm,
             out string path,
             out bool existed)
         {
@@ -584,12 +583,6 @@ namespace Office.WordTools
                 return OperationResult.Failed(OfficeErrorCode.READ_ONLY, directoryError);
             }
             existed = File.Exists(path);
-            if (existed && !confirm)
-            {
-                return OperationResult.Cancelled(
-                    "输出文件已存在：" + path +
-                    "。如需覆盖，请显式传 confirm=true；本次未写入任何文件。");
-            }
             return null;
         }
 

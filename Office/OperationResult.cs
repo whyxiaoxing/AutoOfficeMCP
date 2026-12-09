@@ -6,8 +6,8 @@ using Office.Contracts;
 namespace Office
 {
     /// <summary>
-    /// 统一观察形状：{kind, summary, changed, targetRefs[], undoUnits[]}。
-    /// 每次写操作都必须说明"改了什么、是否真的改了、改到哪里、哪些节点可用于撤销"。
+    /// 统一观察形状：{kind, summary, changed, targetRefs[]}。
+    /// 每次写操作都必须说明"改了什么、是否真的改了、改到哪里"。
     /// </summary>
     public sealed class Observation
     {
@@ -19,14 +19,11 @@ namespace Office
 
         public List<string> TargetRefs { get; private set; }
 
-        public List<string> UndoUnits { get; private set; }
-
         public Observation()
         {
             Kind = string.Empty;
             Summary = string.Empty;
             TargetRefs = new List<string>();
-            UndoUnits = new List<string>();
         }
 
         public static Observation Create(string kind, string summary, bool changed)
@@ -59,15 +56,6 @@ namespace Office
             return this;
         }
 
-        public Observation AddUndoUnit(string undoUnitId)
-        {
-            if (!string.IsNullOrWhiteSpace(undoUnitId))
-            {
-                UndoUnits.Add(undoUnitId);
-            }
-            return this;
-        }
-
         /// <summary>序列化为协议层统一观察形状。</summary>
         public JObject ToJObject()
         {
@@ -85,16 +73,6 @@ namespace Office
                 }
             }
             json["targetRefs"] = targetRefs;
-
-            JArray undoUnits = new JArray();
-            foreach (string item in UndoUnits)
-            {
-                if (!string.IsNullOrWhiteSpace(item))
-                {
-                    undoUnits.Add(item);
-                }
-            }
-            json["undoUnits"] = undoUnits;
             return json;
         }
     }

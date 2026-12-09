@@ -828,9 +828,6 @@ namespace Xlsx
                     {
                         writeRange = target.Range.Resize[rows, columns];
                         string address = writeRange.AddressLocal();
-                        ExcelUndoScope undo = created
-                            ? ExcelUndoScope.Failed("查询结果写入新建工作表，执行前不存在目标区域快照。")
-                            : ExcelUndoScope.Capture(target.Workbook, target.Worksheet, writeRange, address);
 
                         object[,] matrix = new object[rows, columns];
                         matrix[0, 0] = "file";
@@ -867,19 +864,6 @@ namespace Xlsx
                         data["rowsWritten"] = resultRows.Count;
                         data["columns"] = columns;
                         data["createdSheet"] = created;
-
-                        undo.Complete(
-                            target.Workbook,
-                            target.Worksheet,
-                            writeRange,
-                            address,
-                            false,
-                            "写入查询结果 " + targetRef,
-                            observation,
-                            data,
-                            created
-                                ? "写入新建查询结果表，新增工作表本身不在区域快照可撤销范围。"
-                                : null);
 
                         return OperationResult.Succeed(
                             "查询结果已写入 " + targetRef + "。",

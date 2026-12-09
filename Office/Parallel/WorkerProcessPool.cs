@@ -15,9 +15,11 @@ using Office.Contracts;
 namespace Office.Parallel
 {
     /// <summary>
-    /// 一进程一作业的 worker 启动器：每次作业新建 worker 进程，进程内一个 STA 线程 + 一个 Application；
-    /// 作业结束后进程退出，绝不复用 Application 处理下一份文档。
-    /// 创建/首次调用失败时为本次作业再启动一个新 worker（最多 1 次重试）。
+    /// 每文件一个 worker 的启动与复用器（2026-12-02 改造）：
+    /// 复用键 = userId|appType|规范化文件路径；同键作业复用同一进程与已打开文档，
+    /// 文档生命周期跟随进程——worker 空闲超时、收到 shutdown、或 Office 进程消失即释放。
+    /// 失败/心跳失联的 worker 会被丢弃并在本次作业内最多重试 1 次。
+    /// 在册 worker 受 worker.maxWarmWorkers 限制，超出时回收最久未用的空闲 worker。
     /// </summary>
     internal sealed class WorkerProcessPool
     {
@@ -72,7 +74,8 @@ namespace Office.Parallel
             string userId,
             string appType,
             OfficeWorkItem item,
-            Action<string, int> onStarted)
+            Action<string, int> onStarted,
+            CancellationToken cancellationToken)
         {
             if (item == null)
             {
@@ -90,6 +93,9 @@ namespace Office.Parallel
             }
 
             string normalizedUser = string.IsNullOrWhiteSpace(userId) ? "default" : userId.Trim();
+            // 每文件一个 worker：同一 userId + app + 文件复用同一进程与已打开文档，
+            // 文档生命周期跟随进程（进程退出/崩溃即释放）。
+            string key = normalizedUser + "|" + normalizedApp + "|" + NormalizeFileKey(item.FilePath);
             Exception lastError = null;
             for (int attempt = 0; attempt <= 1; attempt++)
             {
@@ -97,25 +103,54 @@ namespace Office.Parallel
                 {
                     return Failure(OfficeErrorCode.OFFICE_BUSY, "worker 进程池正在关闭，作业未执行。");
                 }
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return Failure(
+                        OfficeErrorCode.OFFICE_BUSY,
+                        "作业已被调度器取消（超时），未执行；工具：" + item.ToolName);
+                }
 
-                string key = normalizedUser + "|" + normalizedApp + "|" +
-                             Guid.NewGuid().ToString("N");
-                WorkerProcess worker = new WorkerProcess(
-                    key,
-                    normalizedUser,
-                    normalizedApp,
-                    _pipePrefix,
-                    _exePath,
-                    _startupTimeoutSec,
-                    _jobTimeoutSec,
-                    _memoryLimitMb,
-                    _heartbeatTimeoutSec);
-                worker.SetRestartCount(attempt);
-                _workers[key] = worker;
+                WorkerProcess worker = null;
+                WorkerProcess reusable;
+                if (_workers.TryGetValue(key, out reusable) && reusable != null)
+                {
+                    if (reusable.IsDead || reusable.IsHeartbeatStale)
+                    {
+                        // 已死或心跳失联：丢弃后重建。
+                        RemoveAndStop(reusable);
+                    }
+                    else
+                    {
+                        worker = reusable;
+                    }
+                }
+
+                bool createdHere = false;
+                if (worker == null)
+                {
+                    EvictForCapacity(key);
+                    worker = new WorkerProcess(
+                        key,
+                        normalizedUser,
+                        normalizedApp,
+                        _pipePrefix,
+                        _exePath,
+                        _startupTimeoutSec,
+                        _jobTimeoutSec,
+                        _memoryLimitMb,
+                        _heartbeatTimeoutSec);
+                    worker.SetRestartCount(attempt);
+                    _workers[key] = worker;
+                    createdHere = true;
+                }
+
                 try
                 {
-                    worker.Start();
-                    await worker.EnsureStartedAsync().ConfigureAwait(false);
+                    if (createdHere)
+                    {
+                        worker.Start();
+                        await worker.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+                    }
                     if (onStarted != null)
                     {
                         try
@@ -128,30 +163,31 @@ namespace Office.Parallel
                         }
                     }
 
-                    ParallelJobOutcome outcome = await worker.EnqueueAsync(item).ConfigureAwait(false);
+                    ParallelJobOutcome outcome = await worker.EnqueueAsync(item, cancellationToken).ConfigureAwait(false);
                     bool startupFailed = outcome != null && outcome.ApplicationStartupFailed;
-                    if (!startupFailed || attempt >= 1)
+                    if (startupFailed && attempt == 0)
                     {
-                        if (startupFailed)
-                        {
-                            Console.Error.WriteLine(
-                                "[worker-process] Office 实例创建/首次调用失败，已完成 1 次重试：" +
-                                key + "；" + (outcome.Result == null ? string.Empty : outcome.Result.UserMessage));
-                        }
-                        if (outcome == null)
-                        {
-                            return Failure(
-                                OfficeErrorCode.INTERNAL_ERROR,
-                                "worker 没有返回作业结果（工具 " + item.ToolName + "）。");
-                        }
-                        return outcome;
+                        // Office 实例创建失败：丢弃该 worker，换新进程重试一次。
+                        Console.Error.WriteLine(
+                            "[worker-process] Office 实例创建/首次调用失败，为本次作业启动新 worker 重试：" +
+                            key + "；" + (outcome.Result == null ? string.Empty : outcome.Result.UserMessage));
+                        RemoveAndStop(worker);
+                        continue;
                     }
-                    Console.Error.WriteLine(
-                        "[worker-process] Office 实例创建/首次调用失败，为本次作业启动新 worker 重试：" + key);
+                    if (outcome == null)
+                    {
+                        return Failure(
+                            OfficeErrorCode.INTERNAL_ERROR,
+                            "worker 没有返回作业结果（工具 " + item.ToolName + "）。");
+                    }
+                    // 成功（或业务失败）：worker 与已打开文档保留，供同文件后续作业复用。
+                    return outcome;
                 }
                 catch (Exception ex)
                 {
                     lastError = ex;
+                    // 启动/通信异常：该 worker 不可信，回收后按需重试。
+                    RemoveAndStop(worker);
                     if (attempt >= 1)
                     {
                         return Failure(
@@ -162,18 +198,72 @@ namespace Office.Parallel
                         "[worker-process] worker 启动失败，为本次作业启动新 worker 重试：" +
                         key + "；" + ex.Message);
                 }
-                finally
-                {
-                    WorkerProcess removed;
-                    _workers.TryRemove(key, out removed);
-                    StopWorker(removed ?? worker);
-                }
             }
 
             return Failure(
                 OfficeErrorCode.INTERNAL_ERROR,
                 "worker 执行失败（工具 " + item.ToolName + "）：" +
                 (lastError == null ? "未知原因" : lastError.Message));
+        }
+
+        /// <summary>文件键：全路径大写，避免大小写差异导致同文件分裂成多个 worker。</summary>
+        private static string NormalizeFileKey(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return string.Empty;
+            }
+            try
+            {
+                return Path.GetFullPath(filePath.Trim()).ToUpperInvariant();
+            }
+            catch
+            {
+                return filePath.Trim().ToUpperInvariant();
+            }
+        }
+
+        /// <summary>
+        /// 新建 worker 前的容量控制：在册 worker 达到 worker.maxWarmWorkers 时，
+        /// 回收最久未使用的空闲 worker（正在跑作业的绝不动）。
+        /// </summary>
+        private void EvictForCapacity(string incomingKey)
+        {
+            int maxWarm = AppConfig.Current.WorkerMaxWarmWorkers;
+            if (maxWarm <= 0)
+            {
+                return;
+            }
+            lock (_sync)
+            {
+                bool alreadyRegistered;
+                if (_workers.ContainsKey(incomingKey))
+                {
+                    alreadyRegistered = true;
+                }
+                else
+                {
+                    alreadyRegistered = false;
+                }
+                // 本次新建会多一个条目，预留 1 个名额。
+                int allowed = maxWarm - (alreadyRegistered ? 0 : 1);
+                if (allowed < 0)
+                {
+                    allowed = 0;
+                }
+                while (_workers.Count > allowed)
+                {
+                    WorkerProcess idle = FindIdleWorker();
+                    if (idle == null)
+                    {
+                        // 没有可回收的空闲 worker：放行，避免阻塞业务。
+                        break;
+                    }
+                    Console.Error.WriteLine("[worker-process] 在册 worker 超过 maxWarmWorkers=" +
+                                            maxWarm + "，回收空闲 worker：" + idle.Key);
+                    RemoveAndStop(idle);
+                }
+            }
         }
 
         /// <summary>异步收口单个作业 worker；失败只写 stderr，不影响已返回的作业结果。</summary>
@@ -228,21 +318,6 @@ namespace Office.Parallel
                     Console.Error.WriteLine("[worker-process] 收口被替换 worker 失败：" + worker.Key + "；" + ex.Message);
                 }
             });
-        }
-
-        private int CountWorkersForUser(string userId, string appType)
-        {
-            int count = 0;
-            foreach (KeyValuePair<string, WorkerProcess> pair in _workers)
-            {
-                if (pair.Value != null
-                    && string.Equals(pair.Value.UserId, userId, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(pair.Value.AppType, appType, StringComparison.OrdinalIgnoreCase))
-                {
-                    count++;
-                }
-            }
-            return count;
         }
 
         private WorkerProcess FindIdleWorker()
@@ -391,6 +466,7 @@ namespace Office.Parallel
         private StreamWriter _writer;
         private TaskCompletionSource<WorkerJobResponse> _pending;
         private int _officePid;
+        private int _officeOwnedFlag; // 1 = 本 worker 自建该 Office 实例；0 = 附着共享实例
         private string _workerTemp;
         private int _state; // 0=stopped,1=starting,2=idle,3=busy,4=dead
         private int _stopping;
@@ -401,9 +477,6 @@ namespace Office.Parallel
         private int _restarts;
         private int _queueDepth;
         private long _lastHeartbeatTicks;
-        private readonly ConcurrentQueue<string> _recentLogs = new ConcurrentQueue<string>();
-        private const int MaxRecentLogs = 20;
-
         public WorkerProcess(
             string key,
             string userId,
@@ -463,10 +536,16 @@ namespace Office.Parallel
             }
         }
 
-        /// <summary>本作业自建 Office 实例的 PID；仅 ApplicationOwned=true 时由结果回填。</summary>
+        /// <summary>本 worker 使用的 Office 进程 PID（含附着共享实例）；0 表示未取得。</summary>
         public int OfficePid
         {
             get { return Volatile.Read(ref _officePid); }
+        }
+
+        /// <summary>该 Office 实例是否由本 worker 自建；false 表示附着（共享）实例。</summary>
+        public bool OfficeOwned
+        {
+            get { return Volatile.Read(ref _officeOwnedFlag) != 0; }
         }
 
         public DateTime LastUsedUtc
@@ -534,7 +613,7 @@ namespace Office.Parallel
             }
         }
 
-        public async Task EnsureStartedAsync()
+        public async Task EnsureStartedAsync(CancellationToken cancellationToken)
         {
             Start();
             Task startTask;
@@ -545,6 +624,17 @@ namespace Office.Parallel
             if (startTask == null)
             {
                 throw new InvalidOperationException("worker 启动任务为空。");
+            }
+            if (cancellationToken.CanBeCanceled)
+            {
+                // 调度器预算耗尽时连启动阶段也要中止，避免 worker 在超时后继续拉起 Office。
+                Task cancelled = Task.Delay(Timeout.Infinite, cancellationToken);
+                Task completed = await Task.WhenAny(startTask, cancelled).ConfigureAwait(false);
+                if (completed != startTask)
+                {
+                    Kill();
+                    throw new OperationCanceledException(cancellationToken);
+                }
             }
             await startTask.ConfigureAwait(false);
             if (!_ready.Task.IsCompleted || !_ready.Task.Result)
@@ -601,7 +691,6 @@ namespace Office.Parallel
                 {
                     if (!string.IsNullOrWhiteSpace(args.Data))
                     {
-                        RememberLog("[out] " + args.Data);
                         Console.Error.WriteLine("[worker:" + _key + ":out] " + args.Data);
                     }
                 };
@@ -609,7 +698,6 @@ namespace Office.Parallel
                 {
                     if (!string.IsNullOrWhiteSpace(args.Data))
                     {
-                        RememberLog(args.Data);
                         Console.Error.WriteLine("[worker:" + _key + "] " + args.Data);
                     }
                 };
@@ -617,13 +705,19 @@ namespace Office.Parallel
                 {
                     Volatile.Write(ref _state, 4);
                     _ready.TrySetResult(false);
-                    // 先唤醒等待方并携带失败原因，再清理 Office 进程，避免调用方长时间无响应。
+                    // worker 退出时管道中可能仍有已写入但尚未被读循环消费的 result；
+                    // 先等读循环排空，只有迟迟没有结果时才按“进程已退出”判定失败。
                     TaskCompletionSource<WorkerJobResponse> pending = _pending;
                     if (pending != null)
                     {
-                        pending.TrySetResult(FailureResponse(DescribeFailure(
+                        string exitMessage = DescribeFailure(
                             "worker 进程已退出（退出码 " +
-                            SafeExitCode().ToString(CultureInfo.InvariantCulture) + "）")));
+                            SafeExitCode().ToString(CultureInfo.InvariantCulture) + "）");
+                        Task.Run(delegate
+                        {
+                            Thread.Sleep(1000);
+                            pending.TrySetResult(FailureResponse(exitMessage));
+                        });
                     }
                     KillOfficeProcess();
                     // worker 被外部强杀时不会走 Shutdown；异步清理 per-worker 临时目录。
@@ -684,11 +778,26 @@ namespace Office.Parallel
             }
         }
 
-        public async Task<ParallelJobOutcome> EnqueueAsync(OfficeWorkItem item)
+        public async Task<ParallelJobOutcome> EnqueueAsync(
+            OfficeWorkItem item,
+            CancellationToken cancellationToken)
         {
-            await EnsureStartedAsync().ConfigureAwait(false);
+            await EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
             int timeoutSec = item.TimeoutSec > 0 ? item.TimeoutSec : _jobTimeoutSec;
-            bool acquired = await _jobLock.WaitAsync(TimeSpan.FromSeconds(timeoutSec)).ConfigureAwait(false);
+            bool acquired;
+            try
+            {
+                acquired = await _jobLock.WaitAsync(
+                    TimeSpan.FromSeconds(timeoutSec),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref _failed);
+                return Failure(
+                    OfficeErrorCode.OFFICE_BUSY,
+                    "作业已被调度器取消（超时），工具：" + item.ToolName);
+            }
             if (!acquired)
             {
                 return Failure(
@@ -745,13 +854,23 @@ namespace Office.Parallel
                 Interlocked.Decrement(ref _queueDepth);
 
                 Task<WorkerJobResponse> responseTask = responseSource.Task;
-                Task completed = await Task.WhenAny(
-                    responseTask,
-                    Task.Delay(TimeSpan.FromSeconds(timeoutSec))).ConfigureAwait(false);
+                Task timeoutTask = Task.Delay(TimeSpan.FromSeconds(timeoutSec));
+                Task cancelledTask = cancellationToken.CanBeCanceled
+                    ? Task.Delay(Timeout.Infinite, cancellationToken)
+                    : null;
+                Task completed = cancelledTask == null
+                    ? await Task.WhenAny(responseTask, timeoutTask).ConfigureAwait(false)
+                    : await Task.WhenAny(responseTask, timeoutTask, cancelledTask).ConfigureAwait(false);
                 if (completed != responseTask)
                 {
                     Kill();
                     Interlocked.Increment(ref _failed);
+                    if (cancelledTask != null && completed == cancelledTask)
+                    {
+                        return Failure(
+                            OfficeErrorCode.OFFICE_BUSY,
+                            "作业已被调度器取消（超时），已终止 worker 进程树；工具：" + item.ToolName);
+                    }
                     return Failure(
                         OfficeErrorCode.INTERNAL_ERROR,
                         "worker 作业超时（" + timeoutSec + " 秒），已终止进程树；工具：" + item.ToolName);
@@ -820,15 +939,29 @@ namespace Office.Parallel
                     if (string.Equals(type, "result", StringComparison.OrdinalIgnoreCase))
                     {
                         WorkerJobResponse response = WorkerProtocol.DeserializeResponse(line);
-                        // 只记录自建 Office 实例的 PID：附着用户实例绝不能被调度器强杀。
-                        if (response != null && response.ApplicationOwned && response.OfficePid > 0)
+                        // 记录本 worker 使用的 Office PID 与归属：附着实例也要记录，
+                        // 供池判断该 PID 是否仍被其他 worker 共享（PowerPoint 单实例）。
+                        if (response != null && response.OfficePid > 0)
                         {
                             Volatile.Write(ref _officePid, response.OfficePid);
+                            Volatile.Write(ref _officeOwnedFlag, response.ApplicationOwned ? 1 : 0);
                         }
                         TaskCompletionSource<WorkerJobResponse> pending = _pending;
                         if (pending != null)
                         {
                             pending.TrySetResult(response);
+                        }
+                        continue;
+                    }
+                    if (string.Equals(type, "application", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Office PID 提前上报：作业超时/worker 被强杀时仍可清理残留进程。
+                        // 附着实例同样记录（owned=0），但杀进程的决策由池按"是否仍被他人共享"判断。
+                        WorkerControlMessage control = WorkerProtocol.DeserializeControl(line);
+                        if (control != null && control.OfficePid > 0)
+                        {
+                            Volatile.Write(ref _officePid, control.OfficePid);
+                            Volatile.Write(ref _officeOwnedFlag, control.ApplicationOwned ? 1 : 0);
                         }
                         continue;
                     }
@@ -869,41 +1002,8 @@ namespace Office.Parallel
             }
         }
 
-        /// <summary>保留最近 worker 日志，供进程退出/管道断开时向调用方说明原因。</summary>
-        private void RememberLog(string line)
-        {
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                return;
-            }
-            _recentLogs.Enqueue(line.Trim());
-            while (_recentLogs.Count > MaxRecentLogs)
-            {
-                string discarded;
-                _recentLogs.TryDequeue(out discarded);
-            }
-        }
-
-        private string RecentLogText()
-        {
-            if (_recentLogs.IsEmpty)
-            {
-                return string.Empty;
-            }
-            StringBuilder builder = new StringBuilder();
-            foreach (string line in _recentLogs.ToArray())
-            {
-                if (builder.Length > 0)
-                {
-                    builder.Append(" | ");
-                }
-                builder.Append(line);
-            }
-            return builder.ToString();
-        }
-
         /// <summary>
-        /// 在失败消息后补当前工具与最近 worker 日志；调用方据此区分“worker 被关闭”
+        /// 在失败消息后补当前工具；调用方据此区分“worker 被关闭”
         /// 与“工具本身失败”，而不是只看到一句无上下文的“进程已退出”。
         /// </summary>
         private string DescribeFailure(string message)
@@ -919,11 +1019,6 @@ namespace Office.Parallel
                 (message == null || message.IndexOf(tool, StringComparison.Ordinal) < 0))
             {
                 builder.Append("当前工具：").Append(tool).Append('。');
-            }
-            string logs = RecentLogText();
-            if (logs.Length > 0)
-            {
-                builder.Append("最近 worker 日志：").Append(logs);
             }
             return builder.ToString();
         }
@@ -1045,45 +1140,13 @@ namespace Office.Parallel
 
         private void KillOfficeProcess()
         {
-            int pid = Volatile.Read(ref _officePid);
-            if (pid <= 0)
-            {
-                return;
-            }
-            try
-            {
-                Process office = Process.GetProcessById(pid);
-                string processName = office.ProcessName;
-                if (!string.Equals(processName, "EXCEL", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(processName, "WINWORD", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(processName, "POWERPNT", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.Error.WriteLine("[worker-process] officePid=" + pid +
-                                            " 已不是 EXCEL/WINWORD/POWERPNT（" + processName + "），跳过强杀。");
-                    office.Dispose();
-                    return;
-                }
-                if (!office.HasExited)
-                {
-                    office.Kill();
-                    office.WaitForExit(5000);
-                }
-                office.Dispose();
-                Console.Error.WriteLine("[worker-process] 已强杀 Office 进程：" + _key + " pid=" + pid);
-            }
-            catch (ArgumentException)
-            {
-                // 进程已经退出。
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[worker-process] 强杀 Office 进程失败：" + _key +
-                                        " pid=" + pid + "；" + ex.Message);
-            }
-            finally
-            {
-                Volatile.Write(ref _officePid, 0);
-            }
+            // 2026-12-02 裁定：不主动结束 Office 进程。
+            // worker 退出时已释放全部 COM 引用，Office 由其自身生命周期管理；
+            // 主动杀进程存在误杀风险——"新增 PID"快照法无法区分 worker 自建实例与
+            // 用户此刻刚启动的 PowerPoint，也会打断被多个 worker 共享的单实例。
+            // 这里只清理本 worker 的 PID 记录。
+            Volatile.Write(ref _officePid, 0);
+            Volatile.Write(ref _officeOwnedFlag, 0);
         }
 
         private void DisposeResources()
@@ -1198,7 +1261,6 @@ namespace Office.Parallel
             outcome.ApplicationStartupFailed = response.ApplicationStartupFailed;
             outcome.OfficeProcessId = response.OfficePid;
             outcome.SaveSkippedReason = response.SaveSkippedReason;
-            outcome.UndoNodesRemoved = response.UndoNodesRemoved;
             outcome.SaveVerified = response.SaveVerified;
             outcome.SaveVerificationNote = response.SaveVerificationNote ?? string.Empty;
             outcome.SaveChangedOnDisk = response.SaveChangedOnDisk;
@@ -1229,17 +1291,6 @@ namespace Office.Parallel
                     if (token != null && token.Type == JTokenType.String)
                     {
                         observation.AddTargetRef(token.Value<string>());
-                    }
-                }
-            }
-            JArray undoUnits = json["undoUnits"] as JArray;
-            if (undoUnits != null)
-            {
-                foreach (JToken token in undoUnits)
-                {
-                    if (token != null && token.Type == JTokenType.String)
-                    {
-                        observation.AddUndoUnit(token.Value<string>());
                     }
                 }
             }

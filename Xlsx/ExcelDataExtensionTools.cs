@@ -94,11 +94,6 @@ namespace Xlsx
                 }
 
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
                 List<Excel.Range> keyRanges = new List<Excel.Range>();
                 try
                 {
@@ -199,16 +194,6 @@ namespace Xlsx
                     "已按 " + keys.Count + " 个键排序 " + targetRef + "。",
                     context.Range.Rows.Count > 1);
                 observation.AddTargetRef(targetRef);
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "多键排序 " + targetRef,
-                    observation,
-                    data,
-                    "排序会移动单元格格式；自动撤销仅恢复值/公式/数字格式，不恢复字体、填充等视觉格式。");
 
                 return OperationResult.Succeed(
                     "多键排序完成：" + targetRef + "（" + keys.Count + " 个键）。",
@@ -268,7 +253,6 @@ namespace Xlsx
                         data["returned"] = rules.Count;
                         data["truncated"] = count > rules.Count;
                         data["rules"] = rules;
-                        ExcelUndoScope.RecordUnavailable(data, "条件格式列举为只读操作，无需撤销。");
                         Observation observation = Observation.Create(
                             "conditional_format",
                             "已列出 " + rules.Count + " 条条件格式规则。",
@@ -360,9 +344,6 @@ namespace Xlsx
                     resultData["beforeCount"] = beforeCount;
                     resultData["deletedCount"] = deleted;
                     resultData["remainingCount"] = conditions.Count;
-                    ExcelUndoScope.RecordUnavailable(
-                        resultData,
-                        "条件格式规则不在区域快照中，未登记自动撤销。");
                     Observation resultObservation = Observation.Create(
                         "conditional_format",
                         "已删除 " + deleted + " 条条件格式规则。",

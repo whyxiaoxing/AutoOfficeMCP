@@ -170,12 +170,10 @@ namespace Office.WordTools
                 data["requestedDirection"] = directionText;
                 data["before"] = ShapeOrientationText(before);
                 data["after"] = ShapeOrientationText(after);
-                data["undoNote"] = "形状文字方向属于版式设置，区域文本快照不覆盖 TextFrame 属性。";
                 WordWriteResult result = WordWriteResult.Ok(
                     "形状文字方向设置完成：" + ShapeOrientationText(after) + "。",
                     data,
                     changed);
-                result.AsStructural("形状文字方向属于版式设置，区域文本快照不覆盖 TextFrame 属性。");
                 return result;
             }
             finally
@@ -418,12 +416,10 @@ namespace Office.WordTools
                 data["requestedDirection"] = directionText;
                 data["changedSectionCount"] = changedSections;
                 data["sections"] = items;
-                data["undoNote"] = "文字方向属于节版式设置，区域文本快照不覆盖节属性。";
                 WordWriteResult result = WordWriteResult.Ok(
                     "文字方向设置完成：变更 " + changedSections + " 节。",
                     data,
                     changedSections > 0);
-                result.AsStructural("文字方向属于节版式设置，区域文本快照不覆盖节属性。");
                 return result;
             }
             finally

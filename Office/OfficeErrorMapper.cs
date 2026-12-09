@@ -153,9 +153,9 @@ namespace Office
                 case OfficeErrorCode.SERVER_BUSY:
                     return "服务器繁忙：等待 Office 会话锁超时。请稍后重试，或减少并发请求。";
                 case OfficeErrorCode.INTERNAL_ERROR:
-                    return "发生内部错误，操作可能未完成。请查看 stderr 日志，并提供错误信息与操作步骤。";
+                    return "发生内部错误，操作可能未完成。";
                 default:
-                    return "发生未知错误，操作可能未完成。请查看 stderr 日志。";
+                    return "发生未知错误，操作可能未完成。";
             }
         }
 

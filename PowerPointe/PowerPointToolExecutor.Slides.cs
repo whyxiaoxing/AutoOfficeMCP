@@ -209,12 +209,6 @@ namespace PowerPointe
             PowerPoint.Slide slide = null;
             try
             {
-                if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-                {
-                    return OperationResult.Cancelled(
-                        "ppt_delete_slide 需要显式 confirm=true 才会删除；本次未修改演示文稿。");
-                }
-
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 slides = presentation.Slides;
                 if (slides.Count <= 1)

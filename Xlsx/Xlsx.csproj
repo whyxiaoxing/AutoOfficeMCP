@@ -17,7 +17,7 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>F:\c#2\AutoOfficeMCP\Share\</OutputPath>
+    <OutputPath>F:\.CodeBuildResultAndTemp\AutoOfficeMCP\Share\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -26,7 +26,7 @@
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>F:\c#2\AutoOfficeMCP\Share\</OutputPath>
+    <OutputPath>F:\.CodeBuildResultAndTemp\AutoOfficeMCP\Share\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -88,7 +88,6 @@
     <Compile Include="ExcelReadTools.cs" />
     <Compile Include="ExcelSheetTools.cs" />
     <Compile Include="ExcelToolExecutor.cs" />
-    <Compile Include="ExcelUndoScope.cs" />
     <Compile Include="ExcelVbaTools.cs" />
     <Compile Include="ExcelWriteTools.cs" />
     <Compile Include="RangeResolver.cs" />

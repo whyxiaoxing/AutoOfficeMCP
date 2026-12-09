@@ -7,7 +7,7 @@ using Word = Microsoft.Office.Interop.Word;
 namespace Office.WordTools
 {
     /// <summary>
-    /// Word 主执行器（T04）。工具处理按只读/文字/表格/文档/修订/公式/图片拆分到 partial 文件，
+    /// Word 主执行器（T04）。工具处理按只读/文字/表格/文档/修订/公式/图片/创建拆分到 partial 文件，
     /// 本文件只负责接口、路由与统一的读/写外壳。
     ///
     /// 生产环境的无参构造通过 OfficeSession.RunWord 取得 STA 会话与进程级互斥；
@@ -116,6 +116,7 @@ namespace Office.WordTools
             RegisterImageHandlers(handlers);
             RegisterTodoReadHandlers(handlers);
             RegisterTodoWriteHandlers(handlers);
+            RegisterCreateHandlers(handlers);
             return handlers;
         }
 
@@ -149,8 +150,7 @@ namespace Office.WordTools
             string toolName,
             bool allowReadOnly,
             Func<Word.Document, WordWriteTarget> selectTarget,
-            Func<Word.Document, WordWriteTarget, WordWriteResult> action,
-            bool useNativeUndo = false)
+            Func<Word.Document, WordWriteTarget, WordWriteResult> action)
         {
             try
             {
@@ -175,11 +175,6 @@ namespace Office.WordTools
                     target = WordWriteTargets.None("Word 文档", "Word:Document");
                 }
 
-                // Find 类工具（当前为 word_replace_text）由 WordWriteObservation.FindBasedTools
-                // 自动判定并改用 Word 原生撤销；其余写工具仍开启自定义撤销记录。
-                // useNativeUndo 参数保留为显式兜底（现有调用点的手工传参因此变为冗余，但可兼容编译）。
-                bool nativeUndoEnabled = useNativeUndo || WordWriteObservation.IsFindBasedTool(toolName);
-
                 return WordWriteObservation.Run(
                     application,
                     document,
@@ -188,8 +183,7 @@ namespace Office.WordTools
                     delegate
                     {
                         return action(document, target);
-                    },
-                    nativeUndoEnabled);
+                    });
             }
             catch (Exception ex)
             {

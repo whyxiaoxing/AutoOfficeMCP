@@ -19,7 +19,7 @@ namespace Office.Parallel
     /// 分工：
     /// 1) 调度线程只负责排队与异步等待，不执行 COM；
     /// 2) 每个 appType 一把 SemaphoreSlim 手动限流；
-    /// 3) NamedFileLockRegistry / SqlFileLockProvider 保证同一规范化路径永远串行；
+    /// 3) NamedFileLockRegistry 保证同一规范化路径永远串行；
     /// 4) COM 执行段由 WorkerProcessPool 的独立进程/STA 线程完成；
     /// 5) 结果只通过 TaskCompletionSource&lt;OperationResult&gt; 回到调用方，调度线程不碰 COM。
     /// </summary>
@@ -101,19 +101,7 @@ namespace Office.Parallel
             _excelGate = new SemaphoreSlim(_excelMaxConcurrency, _excelMaxConcurrency);
             _wordGate = new SemaphoreSlim(_wordMaxConcurrency, _wordMaxConcurrency);
             _pptGate = new SemaphoreSlim(_pptMaxConcurrency, _pptMaxConcurrency);
-            if (string.Equals(config.WorkerFileLockProvider, "sql", StringComparison.Ordinal)
-                && !string.IsNullOrWhiteSpace(config.WorkerSqlLockConnectionString))
-            {
-                _fileLocks = new SqlFileLockProvider(config.WorkerSqlLockConnectionString);
-            }
-            else
-            {
-                if (string.Equals(config.WorkerFileLockProvider, "sql", StringComparison.Ordinal))
-                {
-                    Console.Error.WriteLine("[parallel] fileLockProvider=sql 但 sqlLockConnectionString 为空，回退锁文件。");
-                }
-                _fileLocks = new NamedFileLockRegistry();
-            }
+            _fileLocks = new NamedFileLockRegistry();
             _workerPool = new WorkerProcessPool();
             _inFlight = new ConcurrentDictionary<long, ParallelJobContext>();
             _activeJobs = new ConcurrentDictionary<long, ActiveJobRecord>();
@@ -529,45 +517,62 @@ namespace Office.Parallel
                 _activeJobs[job.Id] = activeJob;
 
                 long activeJobId = job.Id;
-                // 一进程一作业：每次投递新建 worker 进程；回调把真实 workerId/processId
-                // 写入活动作业表，供 office_list_documents 与 /health 使用。
-                Task<ParallelJobOutcome> workerTask = _workerPool.EnqueueAsync(
-                    job.UserId,
-                    job.AppType,
-                    job.Item,
-                    delegate(string workerId, int processId)
-                    {
-                        ActiveJobRecord record;
-                        if (_activeJobs.TryGetValue(activeJobId, out record) && record != null)
-                        {
-                            record.WorkerId = workerId ?? string.Empty;
-                            record.ProcessId = processId;
-                        }
-                    });
-                remaining = job.Remaining;
-                if (remaining <= TimeSpan.Zero)
+                // worker 超时统一由调度器预算（job.Remaining）支配：派发前写回 item.TimeoutSec，
+                // 调度器超时时取消并终止对应 worker，避免旧 worker/Office 影响下一次作业。
+                using (CancellationTokenSource workerCancellation = new CancellationTokenSource())
                 {
-                    result = BuildTimeout(job, "worker 排队", false);
-                    return;
-                }
-
-                Task completed = await Task.WhenAny(workerTask, Task.Delay(remaining)).ConfigureAwait(false);
-                UpdateActiveJobStatus(job.Id, "closing");
-                if (completed == workerTask)
-                {
-                    job.Outcome = await workerTask.ConfigureAwait(false);
-                    result = job.Outcome == null ? null : job.Outcome.Result;
-                    if (result == null)
+                    int workerTimeoutSec = (int)Math.Ceiling(job.Remaining.TotalSeconds);
+                    if (workerTimeoutSec < 1)
                     {
-                        result = OperationResult.Failed(
-                            OfficeErrorCode.INTERNAL_ERROR,
-                            "worker 进程没有返回结果（调度器内部缺陷）。");
+                        workerTimeoutSec = 1;
                     }
-                    result = AttachMetadata(job, result, job.Outcome, true, "completed");
-                }
-                else
-                {
-                    result = BuildTimeout(job, "执行工具（worker 进程）", false);
+                    job.Item.TimeoutSec = workerTimeoutSec;
+
+                    // 每文件一个 worker：同文件作业复用同一 worker 进程与已打开文档。
+                    Task<ParallelJobOutcome> workerTask = _workerPool.EnqueueAsync(
+                        job.UserId,
+                        job.AppType,
+                        job.Item,
+                        delegate(string workerId, int processId)
+                        {
+                            ActiveJobRecord record;
+                            if (_activeJobs.TryGetValue(activeJobId, out record) && record != null)
+                            {
+                                record.WorkerId = workerId ?? string.Empty;
+                                record.ProcessId = processId;
+                            }
+                        },
+                        workerCancellation.Token);
+                    remaining = job.Remaining;
+                    if (remaining <= TimeSpan.Zero)
+                    {
+                        workerCancellation.Cancel();
+                        result = BuildTimeout(job, "worker 排队", true);
+                        return;
+                    }
+
+                    Task completed = await Task.WhenAny(workerTask, Task.Delay(remaining)).ConfigureAwait(false);
+                    UpdateActiveJobStatus(job.Id, "closing");
+                    if (completed == workerTask)
+                    {
+                        job.Outcome = await workerTask.ConfigureAwait(false);
+                        result = job.Outcome == null ? null : job.Outcome.Result;
+                        if (result == null)
+                        {
+                            result = OperationResult.Failed(
+                                OfficeErrorCode.INTERNAL_ERROR,
+                                "worker 进程没有返回结果（调度器内部缺陷）。");
+                        }
+                        // 元数据必须与执行结果一致：失败作业不能标记为 completed。
+                        string finishedStatus = result.Success ? "completed" : "failed";
+                        result = AttachMetadata(job, result, job.Outcome, true, finishedStatus);
+                    }
+                    else
+                    {
+                        // 调度器预算耗尽：取消等待中的 worker（会 Kill 进程树并清理自建 Office）。
+                        workerCancellation.Cancel();
+                        result = BuildTimeout(job, "执行工具（worker 进程）", true);
+                    }
                 }
             }
             catch (Exception ex)
@@ -818,7 +823,6 @@ namespace Office.Parallel
             JObject status = new JObject();
             status["shuttingDown"] = _shuttingDown;
             status["concurrencyMode"] = _concurrencyMode;
-            status["fileLockProvider"] = _fileLocks is SqlFileLockProvider ? "sql" : "file";
             status["pendingCount"] = pending;
             status["queueDepth"] = Math.Max(0, pending - running);
             status["runningCount"] = running;
@@ -1097,7 +1101,6 @@ namespace Office.Parallel
                 metadata["openedReadOnly"] = outcome.OpenedReadOnly;
                 metadata["saved"] = outcome.Saved;
                 metadata["saveSkippedReason"] = outcome.SaveSkippedReason ?? string.Empty;
-                metadata["undoNodesRemoved"] = outcome.UndoNodesRemoved;
                 metadata["saveVerified"] = outcome.SaveVerified;
                 metadata["saveVerificationNote"] = outcome.SaveVerificationNote ?? string.Empty;
                 metadata["saveChangedOnDisk"] = outcome.SaveChangedOnDisk;
@@ -1113,7 +1116,6 @@ namespace Office.Parallel
                 metadata["openedReadOnly"] = false;
                 metadata["saved"] = false;
                 metadata["saveSkippedReason"] = string.Empty;
-                metadata["undoNodesRemoved"] = 0;
                 metadata["saveVerified"] = false;
                 metadata["saveVerificationNote"] = string.Empty;
                 metadata["saveChangedOnDisk"] = false;

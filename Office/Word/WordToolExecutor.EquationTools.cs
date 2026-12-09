@@ -46,8 +46,7 @@ namespace Office.WordTools
                         return WordWriteTargets.Paragraph(
                             document,
                             paragraphIndex.Value,
-                            "Word:Paragraph:" + paragraphIndex.Value,
-                            true);
+                            "Word:Paragraph:" + paragraphIndex.Value);
                     }
                     return WordWriteTargets.None("公式插入点", "Word:Equation");
                 },

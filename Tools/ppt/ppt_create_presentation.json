@@ -1,0 +1,13 @@
+{
+  "id": "ppt_create_presentation",
+  "name": "ppt_create_presentation",
+  "appType": "ppt",
+  "category": "内容编辑",
+  "parameters": [
+    { "name": "path", "type": "string", "required": true, "description": "新建演示文稿的保存路径（.pptx/.pptm；纯文件名按工作目录解析）。扩展名决定格式：.pptm=宏格式（ppSaveAsOpenXMLPresentationMacroEnabled=25）。" },
+    { "name": "slides", "type": "array", "required": false, "description": "建页规格数组，元素 {title, content, layout}（与 ppt_create_slides 的 slides 一致）；最多 50 页。" },
+    { "name": "vbaCode", "type": "string", "required": false, "description": "完整 Sub/Function 或裸语句（自动包成 Sub Auto_Run）。经 presentation.VBProject 注入初始化模块并随文件保存；只允许 .pptm（.pptx 会静默丢弃宏，已拒绝）。受 security.allowVba 门禁。" },
+    { "name": "overwrite", "type": "boolean", "required": false, "description": "目标文件已存在时是否覆盖，默认 false（存在即拒绝）。" }
+  ],
+  "notes": "toolManaged 工具：自行创建/保存/关闭，worker 不预打开、不代为保存（savePolicy 不适用）。创建的文件可直接用后续 ppt_* 工具编辑。"
+}

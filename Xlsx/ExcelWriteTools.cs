@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using Office;
-using Office.Undo;
 using Excel = Microsoft.Office.Interop.Excel;
 
 namespace Xlsx
@@ -72,11 +71,6 @@ namespace Xlsx
                     }
 
                     string writeAddress = writeRange.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        context.Workbook,
-                        context.Worksheet,
-                        writeRange,
-                        writeAddress);
 
                     if (!string.IsNullOrWhiteSpace(numberFormat))
                     {
@@ -125,17 +119,6 @@ namespace Xlsx
                     data["columns"] = columns;
                     data["merged"] = merged;
                     data["numberFormat"] = string.IsNullOrWhiteSpace(numberFormat) ? string.Empty : numberFormat;
-
-                    undo.Complete(
-                        context.Workbook,
-                        context.Worksheet,
-                        writeRange,
-                        writeAddress,
-                        true,
-                        "写入数据 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed(
                         "已写入 " + targetRef + "（" + rows + " 行 × " + columns + " 列）。",
@@ -264,7 +247,7 @@ namespace Xlsx
 
             return OperationResult.PartialApplied(
                 "公式应用中途失败，部分公式可能已生效；" + lastError +
-                " 请使用返回的 undoUnits 撤销已执行部分，或人工核对后重试。",
+                " 本服务不提供撤销功能，请先备份或在副本上执行，或人工核对后重试。",
                 observation,
                 data);
         }
@@ -307,11 +290,6 @@ namespace Xlsx
             {
                 ExcelComSupport.EnsureWritable(application, context.Workbook, context.Worksheet, "excel_apply_formula");
                 string address = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    address);
 
                 string engine;
                 int rowCount = context.Range.Rows.Count;
@@ -336,17 +314,6 @@ namespace Xlsx
 
                 string targetRef = ExcelComSupport.FullAddress(context.SheetName, address);
                 observation.AddTargetRef(targetRef);
-                JObject undoData = new JObject();
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    address,
-                    true,
-                    "应用公式 " + targetRef,
-                    observation,
-                    undoData,
-                    null);
 
                 FormulaApplication result = new FormulaApplication();
                 result.Range = targetRef;
@@ -355,8 +322,6 @@ namespace Xlsx
                 result.FormulaEngine = engine;
                 result.FillDown = fillDown;
                 result.Rows = rowCount;
-                result.UndoRestorable = undoData.Value<bool?>("undoRestorable") ?? false;
-                result.UndoReason = undoData.Value<string>("undoReason");
                 return result;
             }
         }
@@ -381,14 +346,8 @@ namespace Xlsx
             {
                 ExcelComSupport.EnsureWritable(application, context.Workbook, context.Worksheet, "excel_clean_data");
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 int affected = 0;
-                bool structureStable = true;
                 string effectiveOperation = operation;
                 if (operation == "removeduplicates" || operation == "remove_duplicates")
                 {
@@ -398,7 +357,6 @@ namespace Xlsx
                     context.Range.RemoveDuplicates(
                         columnsObject,
                         hasHeader ? Excel.XlYesNoGuess.xlYes : Excel.XlYesNoGuess.xlNo);
-                    structureStable = false;
                 }
                 else if (operation == "fillempty" || operation == "fill_empty" || operation == "fillblank")
                 {
@@ -457,19 +415,6 @@ namespace Xlsx
                 data["operation"] = effectiveOperation;
                 data["affectedCells"] = affected;
 
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    structureStable,
-                    "清洗数据 " + targetRef,
-                    observation,
-                    data,
-                    structureStable
-                        ? null
-                        : "删除重复行会改变工作表结构，区域快照无法完整逆操作，未登记自动撤销。");
-
                 return OperationResult.Succeed(
                     "数据清洗完成：" + effectiveOperation + "，目标 " + targetRef + "。",
                     data,
@@ -495,11 +440,6 @@ namespace Xlsx
                 ExcelComSupport.EnsureWritable(application, context.Workbook, context.Worksheet, "excel_clear_range");
                 string rangeAddress = context.Range.AddressLocal();
                 long cellCount = ExcelComSupport.CellCount(context.Range);
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 if (scope == "contents" || scope == "content" || scope == "values")
                 {
@@ -540,27 +480,6 @@ namespace Xlsx
                 data["address"] = rangeAddress;
                 data["scope"] = scope;
                 data["clearedCells"] = cellCount;
-
-                string fallbackReason = null;
-                if (scope == "formats" || scope == "all")
-                {
-                    fallbackReason = "区域快照只包含值、公式和数字格式，字体/填充/边框等视觉格式不会被自动撤销。";
-                }
-                else if (scope == "comments" || scope == "hyperlinks")
-                {
-                    fallbackReason = "批注/超链接状态不在区域快照中，未登记自动撤销。";
-                }
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "清除 " + targetRef + " 的 " + scope,
-                    observation,
-                    data,
-                    fallbackReason);
 
                 return OperationResult.Succeed(
                     "已清除 " + targetRef + " 的 " + scope + "。",
@@ -713,10 +632,6 @@ namespace Xlsx
 
             public int Rows { get; set; }
 
-            public bool UndoRestorable { get; set; }
-
-            public string UndoReason { get; set; }
-
             public JObject ToJObject()
             {
                 JObject json = new JObject();
@@ -726,11 +641,6 @@ namespace Xlsx
                 json["formulaEngine"] = FormulaEngine;
                 json["fillDown"] = FillDown;
                 json["rows"] = Rows;
-                json["undoRestorable"] = UndoRestorable;
-                if (!string.IsNullOrWhiteSpace(UndoReason))
-                {
-                    json["undoReason"] = UndoReason;
-                }
                 return json;
             }
         }

@@ -69,6 +69,8 @@ namespace Office.WordTools
         public const string ImageResize = "word_image_resize";
         public const string ImageLayout = "word_image_layout";
 
+        public const string CreateDocument = "word_create_document";
+
         private static readonly string[] ReadToolNames = new string[]
         {
             GetContext,
@@ -127,7 +129,8 @@ namespace Office.WordTools
             ImageLayout,
             CommentResolve,
             CommentDelete,
-            StyleModify
+            StyleModify,
+            CreateDocument
         };
 
         private static readonly HashSet<string> ReadSet =

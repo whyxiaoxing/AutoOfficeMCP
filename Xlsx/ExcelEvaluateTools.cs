@@ -69,11 +69,6 @@ namespace Xlsx
                         ownsWriteRange = true;
                     }
                     string address = writeRange.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        target.Workbook,
-                        target.Worksheet,
-                        writeRange,
-                        address);
 
                     if (scalar)
                     {
@@ -94,17 +89,6 @@ namespace Xlsx
                     data["writeTarget"] = targetRef;
                     data["writtenRows"] = rows;
                     data["writtenColumns"] = columns;
-
-                    undo.Complete(
-                        target.Workbook,
-                        target.Worksheet,
-                        writeRange,
-                        address,
-                        true,
-                        "写入求值结果 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed(
                         "公式求值完成，并写入 " + targetRef + "。",

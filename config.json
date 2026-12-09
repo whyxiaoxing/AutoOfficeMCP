@@ -10,19 +10,16 @@
   "worker": {
     "concurrencyMode": "balanced",
     "maxWarmWorkers": 10,
-    "maxWorkersPerUser": 2,
     "idleTimeoutSec": 600,
     "startupTimeoutSec": 60,
-    "jobTimeoutSec": 300,
+    "jobTimeoutSec": 600,
     "memoryLimitMb": 0,
     "pipeNamePrefix": "AutoOfficeMCP.Worker",
     "heartbeatIntervalSec": 10,
     "heartbeatTimeoutSec": 30,
     "saveVerifyMaxHashMb": 64,
     "fileLockTtlSec": 3600,
-    "fileLockProvider": "file",
-    "fileLockRoot": "",
-    "sqlLockConnectionString": ""
+    "fileLockRoot": ""
   },
   "office": {
      "excel": {
@@ -42,11 +39,11 @@
     "timeoutSec": 120
   },
   "security": {
-    "allowVba": false,
-    "allowDeleteSheet": false,
-    "allowCloseWithoutSave": false,
-    "allowClipboard": false,
-    "disableAddins": true,
+    "allowVba": true,
+    "allowDeleteSheet": true,
+    "allowCloseWithoutSave": true,
+    "allowClipboard": true,
+    "disableAddins": false,
     "wordTemplatePath": "Templates\\AutoOfficeMCP.dotx"
   },
   "tools": {

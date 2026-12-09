@@ -1,0 +1,18 @@
+{
+  "id": "ppt_insert_smartart",
+  "name": "ppt_insert_smartart",
+  "appType": "ppt",
+  "category": "内容编辑",
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：写工具默认 save。" },
+    { "name": "slideIndex", "type": "integer", "required": true, "description": "目标页（1 基，必填）。" },
+    { "name": "layout", "type": "string", "required": true, "description": "SmartArt 版式：1 基索引，或版式名称（如“基本流程”/“Basic Process”，支持包含匹配），或类别名包含匹配。" },
+    { "name": "left", "type": "number", "required": false, "description": "左上角 X（磅），默认 60。" },
+    { "name": "top", "type": "number", "required": false, "description": "左上角 Y（磅），默认 60。" },
+    { "name": "width", "type": "number", "required": false, "description": "宽度（磅）；与 height 同时省略时用版式默认尺寸。" },
+    { "name": "height", "type": "number", "required": false, "description": "高度（磅）。" },
+    { "name": "nodes", "type": "array", "required": false, "description": "节点文本数组（按序填充）；多于版式节点数时截断并在 warnings 说明，少于则留空。" }
+  ],
+  "notes": "旧式 Diagram（AddDiagram）自 Office 2007 已被 SmartArt 取代，本工具只做 SmartArt，不提供 ppt_insert_diagram。data.shapeId 可用于后续 ppt_set_shape_text 等操作。"
+}

@@ -552,11 +552,6 @@ namespace Xlsx
 
                         object beforeValue = changing.Range.Value2;
                         string changingBefore = ExcelExtensionSupport.CellText(beforeValue);
-                        ExcelUndoScope undo = ExcelUndoScope.Capture(
-                            changing.Workbook,
-                            changing.Worksheet,
-                            changing.Range,
-                            changing.Range.AddressLocal());
 
                         bool converged = target.Range.GoalSeek(goalValue, changing.Range);
 
@@ -587,22 +582,11 @@ namespace Xlsx
                         data["changingValueAfter"] = changingAfter;
                         data["targetValueAfter"] = targetAfter;
 
-                        undo.Complete(
-                            changing.Workbook,
-                            changing.Worksheet,
-                            changing.Range,
-                            changing.Range.AddressLocal(),
-                            true,
-                            "单变量求解 " + targetRef,
-                            observation,
-                            data,
-                            converged ? null : "目标未收敛，变量单元格可能停留在最后迭代值。");
-
                         if (!converged)
                         {
                             return OperationResult.PartialApplied(
                                 "单变量求解未收敛；变量单元格可能已改变。请检查目标公式/初始值，" +
-                                "或使用返回的 undoUnits 恢复变量单元格。",
+                                "本服务不提供撤销功能，请先备份或在副本上执行。",
                                 observation,
                                 data);
                         }
@@ -784,7 +768,6 @@ namespace Xlsx
                     dryData["mode"] = mode;
                     dryData["dryRun"] = true;
                     dryData["renames"] = proposed;
-                    ExcelUndoScope.RecordUnavailable(dryData, "dryRun 预览未修改任何工作表，无需撤销。");
                     Observation dryObservation = ReadOnlyObservation(
                         "batch_rename_sheets",
                         "批量重命名预览：共 " + plans.Count + " 个工作表。");
@@ -827,9 +810,6 @@ namespace Xlsx
                         appliedArray.Add(item);
                     }
                     partialData["applied"] = appliedArray;
-                    ExcelUndoScope.RecordUnavailable(
-                        partialData,
-                        "工作表重命名属于结构变更，区域快照无法撤销。");
                     Observation partialObservation = Observation.Create(
                         "batch_rename_sheets",
                         "批量重命名中途失败，部分工作表可能已重命名。",
@@ -846,9 +826,6 @@ namespace Xlsx
                 data["dryRun"] = false;
                 data["renamedCount"] = applied.Count;
                 data["renames"] = proposed;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "工作表重命名属于结构变更，区域快照无法撤销。");
                 Observation observation = Observation.Create(
                     "batch_rename_sheets",
                     "批量重命名完成：已重命名 " + applied.Count + " 个工作表。",

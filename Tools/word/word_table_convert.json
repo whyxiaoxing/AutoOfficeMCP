@@ -8,7 +8,7 @@
       "name": "file",
       "type": "string",
       "required": true,
-      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。"
+      "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 打开；同一文件的连续调用复用同一 worker 与已打开的文档（文档在 worker 空闲超时或退出时释放）。"
     },
     {
       "name": "savePolicy",
@@ -34,12 +34,6 @@
       "type": "string",
       "required": false,
       "description": "分隔符：tab（默认）/comma/paragraph/space，或任意自定义字符串。"
-    },
-    {
-      "name": "confirm",
-      "type": "boolean",
-      "required": false,
-      "description": "direction=tableToText 必须为 true 才执行（保留单元格文本但移除表格结构）。"
     },
     {
       "name": "range",

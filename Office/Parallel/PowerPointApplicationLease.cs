@@ -18,6 +18,12 @@ namespace Office.Parallel
 
         public bool Owned { get; private set; }
 
+        /// <summary>
+        /// Dispose 时是否对自建实例执行 Quit（默认 true）。
+        /// 2026-12-02 裁定的直接杀进程模式下置为 false：跳过 Quit，由收口方直接结束进程。
+        /// </summary>
+        public bool QuitOwnedOnDispose { get; set; }
+
         private PowerPointApplicationLease(PowerPoint.Application application, bool owned)
         {
             Application = application;
@@ -85,7 +91,7 @@ namespace Office.Parallel
             {
                 return;
             }
-            if (Owned)
+            if (Owned && QuitOwnedOnDispose)
             {
                 try
                 {

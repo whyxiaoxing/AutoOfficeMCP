@@ -1,0 +1,17 @@
+{
+  "id": "ppt_section_manage",
+  "name": "ppt_section_manage",
+  "appType": "ppt",
+  "category": "内容编辑",
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：list 建议 none；写 action 默认 save。" },
+    { "name": "action", "type": "string", "required": false, "enum": ["list", "add", "addsection", "rename", "delete", "move"], "description": "list=列出分节；add=在 slideIndex 页处建立节边界（PowerPoint“新增节”语义，未分节时用它建第一节）；addsection=按节序号插入一个不含页的新节；rename=重命名；delete=删除分节；move=调整分节顺序。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "action=add 必填：新节起点页（1 基）。" },
+    { "name": "sectionIndex", "type": "integer", "required": false, "description": "addsection/rename/delete/move 必填：目标节序号（1 基）。" },
+    { "name": "name", "type": "string", "required": false, "description": "add/addsection/rename 的节名；add 与 addsection 省略时自动命名“节N”，rename 必填。" },
+    { "name": "deleteSlides", "type": "boolean", "required": false, "description": "action=delete：true=连同节内幻灯片一起删除；false（默认）=节内幻灯片并入相邻节。" },
+    { "name": "toPosition", "type": "integer", "required": false, "description": "action=move 必填：目标位序（1 基）。底层 COM 参数序为 Move(ToPos, FromPos)。" }
+  ],
+  "notes": "PowerPoint 未分组的演示文稿 SectionProperties.Count=0，此时 rename/delete/move 会失败，需先 action=add 建立分节。只剩 1 个分节时 delete 被拒绝（会取消全部分节）。"
+}

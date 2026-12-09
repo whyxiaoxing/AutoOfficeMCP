@@ -117,12 +117,6 @@ namespace PowerPointe
             PowerPoint.Application application,
             JObject arguments)
         {
-            if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-            {
-                return OperationResult.Cancelled(
-                    "ppt_delete_animation 需要显式 confirm=true 才会删除动画；本次未修改演示文稿。");
-            }
-
             PowerPoint.Presentation presentation = null;
             PowerPoint.Slide slide = null;
             PowerPoint.TimeLine timeline = null;

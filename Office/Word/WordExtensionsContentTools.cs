@@ -1524,7 +1524,6 @@ namespace Office.WordTools
             int paragraphIndex = args.GetOptionalInt("paragraphIndex", 0);
             string text = args.GetOptionalString("text", string.Empty);
             List<int> indexes = args.GetOptionalIntList("indexes");
-            bool confirm = args.GetOptionalBool("confirm", false);
             string fontName = args.GetOptionalString("fontName", null);
             double? fontSize = args.GetOptionalDouble("fontSize");
             if (fontSize.HasValue && (fontSize.Value < 6d || fontSize.Value > 72d))
@@ -1555,7 +1554,7 @@ namespace Office.WordTools
                             WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
                             return WordWriteTargets.Paragraph(
                                 document, paragraphIndex,
-                                "Word:Paragraph:" + paragraphIndex, true);
+                                "Word:Paragraph:" + paragraphIndex);
                         }
                         return WordWriteTargets.Cursor(application);
                     },
@@ -1650,12 +1649,6 @@ namespace Office.WordTools
 
             if (action == "delete")
             {
-                if (!confirm)
-                {
-                    return OperationResult.Cancelled(
-                        "删除" + (noteType == "footnote" ? "脚注" : "尾注") +
-                        "需要 confirm=true；本次未修改文档。");
-                }
                 if (indexes == null || indexes.Count == 0)
                 {
                     return OperationResult.Failed(
@@ -2150,7 +2143,7 @@ namespace Office.WordTools
                             WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
                             return WordWriteTargets.Paragraph(
                                 document, paragraphIndex,
-                                "Word:Paragraph:" + paragraphIndex, true);
+                                "Word:Paragraph:" + paragraphIndex);
                         }
                         return WordWriteTargets.Cursor(application);
                     },
@@ -2248,12 +2241,6 @@ namespace Office.WordTools
             int index = args.RequireInt("index", 1, int.MaxValue);
             if (action == "remove")
             {
-                bool confirm = args.GetOptionalBool("confirm", false);
-                if (!confirm)
-                {
-                    return OperationResult.Cancelled(
-                        "删除内容控件需要 confirm=true；本次未修改文档。");
-                }
                 bool deleteContents = args.GetOptionalBool("deleteContents", true);
                 return RunWriteTool(
                     application,
@@ -2663,7 +2650,7 @@ namespace Office.WordTools
                         data["changedSections"] = changedCount;
                         data["sections"] = items;
                         data["failures"] = failures;
-                        data["note"] = "行号属于页面设置，T02 快照引擎不覆盖；Word 自定义撤销记录已尝试开启。";
+                        data["note"] = "行号属于页面设置；请先备份或回读确认。";
                         if (failures.Count > 0 && changedCount == 0)
                         {
                             return WordWriteResult.Fail(

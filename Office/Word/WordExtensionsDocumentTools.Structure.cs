@@ -40,7 +40,6 @@ namespace Office.WordTools
             bool includeTables = args.GetOptionalBool("includeTables", true);
             bool includeLists = args.GetOptionalBool("includeLists", true);
             bool includeImages = args.GetOptionalBool("includeImages", true);
-            bool confirm = args.GetOptionalBool("confirm", false);
             int maxCharacters = args.GetOptionalInt("maxCharacters", 200000);
             if (maxCharacters < 1000 || maxCharacters > 2000000)
             {
@@ -55,7 +54,7 @@ namespace Office.WordTools
             {
                 string requested = args.GetOptionalString("outputPath", null);
                 OperationResult pathFailure = WordExtensionsUtil.PrepareOutputFile(
-                    requested, ".md", confirm, out outputPath, out outputExisted);
+                    requested, ".md", out outputPath, out outputExisted);
                 if (pathFailure != null)
                 {
                     return pathFailure;
@@ -661,7 +660,7 @@ namespace Office.WordTools
                             }
                             return WordWriteTargets.Paragraph(
                                 document, effectiveParagraphIndex,
-                                "Word:Paragraph:" + effectiveParagraphIndex, true);
+                                "Word:Paragraph:" + effectiveParagraphIndex);
                         }
                         finally
                         {
@@ -1566,16 +1565,9 @@ namespace Office.WordTools
             string direction = tableToText ? "tableToText" : "textToTable";
             string separator = WordExtensionsUtil.ParseSeparator(
                 args.GetOptionalString("separator", "tab"));
-            bool confirm = args.GetOptionalBool("confirm", false);
 
             if (tableToText)
             {
-                if (!confirm)
-                {
-                    return OperationResult.Cancelled(
-                        "tableToText 会移除表格结构（单元格文本保留）。请显式传 confirm=true 后再执行；" +
-                        "本次未修改文档。");
-                }
                 int tableIndex = args.RequireInt("tableIndex", 1, int.MaxValue);
                 return RunWriteTool(
                     application,
@@ -1655,7 +1647,7 @@ namespace Office.WordTools
                     if (rangeMode == "all" || rangeMode == "document" || rangeMode == "全文")
                     {
                         return WordWriteTargets.Document(
-                            document, "全文", "Word:Document", false, true);
+                            document, "全文", "Word:Document");
                     }
                     if (rangeMode == "paragraph")
                     {
@@ -1668,7 +1660,7 @@ namespace Office.WordTools
                         }
                         WordComUtil.ValidateParagraphIndex(document, paragraphIndex);
                         return WordWriteTargets.Paragraph(
-                            document, paragraphIndex, "Word:Paragraph:" + paragraphIndex, true);
+                            document, paragraphIndex, "Word:Paragraph:" + paragraphIndex);
                     }
                     if (rangeMode != "selection" && rangeMode != "选区")
                     {
@@ -1676,7 +1668,7 @@ namespace Office.WordTools
                             "range 只支持 selection/paragraph/all，收到「" + rangeMode + "」。");
                     }
                     return WordWriteTargets.Selection(
-                        application, "当前选区", "Word:Selection", false, true);
+                        application, "当前选区", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -1955,7 +1947,7 @@ namespace Office.WordTools
                                 }
                                 return WordWriteTargets.Paragraph(
                                     document, effectiveParagraphIndex,
-                                    "Word:Paragraph:" + effectiveParagraphIndex, true);
+                                    "Word:Paragraph:" + effectiveParagraphIndex);
                             }
                             finally
                             {
@@ -2262,8 +2254,7 @@ namespace Office.WordTools
                         data["changedSections"] = changedCount;
                         data["sections"] = items;
                         data["failures"] = failures;
-                        data["note"] = "页面设置/方向变更会改变文档结构，T02 快照引擎不覆盖，未登记可回放撤销节点；" +
-                                        "Word 自定义撤销记录已尝试开启。";
+                        data["note"] = "页面设置/方向变更会改变文档结构；请先备份或回读确认。";
 
                         if (failures.Count > 0 && changedCount == 0)
                         {

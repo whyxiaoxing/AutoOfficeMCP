@@ -222,6 +222,11 @@ WORD_CASES = [
         "action": "set", "target": "shape", "shapeIndex": 1, "direction": "vertical",
     }, expect=["INVALID_PARAMS"], note="base.docx 无文本框/浮动形状，按门禁记录"),
     case("W-72", "word_watermark", "C", {"action": "add", "text": "AutoOfficeMCP"}),
+    # 2026-12-02 新增：创建文档（vbaCode 需 Word 信任中心开启 AccessVBOM，默认不含）
+    case("W-73", "word_create_document", "F", {
+        "path": "{outdir}/created-doc.docx", "overwrite": True,
+        "content": "由 all-tools 创建的文档",
+    }, skip_file=True),
 ]
 
 
@@ -619,6 +624,27 @@ PPT_CASES = [
     }, readback=[{"tool": "ppt_list_shapes", "args": {"slideIndex": 1}}],
          verify="ppt_group_removed"),
     case("P-54", "ppt_validate_layout", "R", {"slideIndex": 1}),
+    # 2026-12-02 新增工具
+    case("P-55", "ppt_replace_text", "W", {
+        "find": "占位", "replace": "占位词", "scope": "all",
+    }),
+    case("P-56", "ppt_section_manage", "R", {"action": "list"}),
+    case("P-57", "ppt_section_manage", "W", {
+        "action": "add", "slideIndex": 1, "name": "测试节",
+    }),
+    case("P-58", "ppt_hyperlink", "R", {"slideIndex": 1, "shapeId": "{ppt_title}",
+                                        "action": "list"}),
+    case("P-59", "ppt_hyperlink", "W", {
+        "slideIndex": 1, "shapeId": "{ppt_title}",
+        "url": "https://example.com",
+    }),
+    case("P-60", "ppt_insert_smartart", "W", {
+        "slideIndex": 1, "layout": "1", "nodes": ["节点一", "节点二"],
+    }),
+    case("P-61", "ppt_create_presentation", "F", {
+        "path": "{outdir}/created-pres.pptx", "overwrite": True,
+        "slides": [{"title": "用例创建", "content": "由 all-tools 创建"}],
+    }, skip_file=True),
 ]
 
 

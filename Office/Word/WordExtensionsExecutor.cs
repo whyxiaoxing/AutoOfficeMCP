@@ -177,8 +177,7 @@ namespace Office.WordTools
             string toolName,
             bool allowReadOnly,
             Func<Word.Document, WordWriteTarget> selectTarget,
-            Func<Word.Document, WordWriteTarget, WordWriteResult> action,
-            bool useNativeUndo = false)
+            Func<Word.Document, WordWriteTarget, WordWriteResult> action)
         {
             try
             {
@@ -212,8 +211,7 @@ namespace Office.WordTools
                     delegate
                     {
                         return action(document, target);
-                    },
-                    useNativeUndo || WordWriteObservation.IsFindBasedTool(toolName));
+                    });
             }
             catch (Exception ex)
             {

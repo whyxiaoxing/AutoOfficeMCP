@@ -701,7 +701,6 @@ namespace Office.WordTools
             WordArguments args = new WordArguments(arguments);
             string requestedPath = args.RequireString("path");
             string format = (args.GetOptionalString("format", "pdf") ?? "pdf").Trim().ToLowerInvariant();
-            bool confirm = args.GetOptionalBool("confirm", false);
             if (format != "pdf" && format != "xps" && format != "txt")
             {
                 return OperationResult.Failed(
@@ -723,11 +722,6 @@ namespace Office.WordTools
                 return OperationResult.Failed(OfficeErrorCode.READ_ONLY, directoryError);
             }
             bool existed = File.Exists(path);
-            if (existed && !confirm)
-            {
-                return OperationResult.Cancelled(
-                    "导出目标已存在：" + path + "。如需覆盖，请显式传 confirm=true；本次未写入任何文件。");
-            }
 
             return RunWriteTool(
                 application,
@@ -1655,12 +1649,12 @@ namespace Office.WordTools
         {
             if (position == "start")
             {
-                return new WordWriteTarget(0, 0, "文档开头", "Word:TOC", false, true);
+                return new WordWriteTarget(0, 0, "文档开头", "Word:TOC");
             }
             if (position == "end")
             {
                 int end = Math.Max(0, WordComUtil.GetContentEnd(document) - 1);
-                return new WordWriteTarget(end, end, "文档末尾", "Word:TOC", false, true);
+                return new WordWriteTarget(end, end, "文档末尾", "Word:TOC");
             }
             if (position == "paragraph")
             {
@@ -1675,9 +1669,7 @@ namespace Office.WordTools
                         targetRange.Start,
                         targetRange.Start,
                         "第 " + paragraphIndex.Value + " 段",
-                        "Word:Paragraph:" + paragraphIndex.Value,
-                        false,
-                        true);
+                        "Word:Paragraph:" + paragraphIndex.Value);
                 }
                 finally
                 {
@@ -1694,7 +1686,7 @@ namespace Office.WordTools
                 {
                     throw WordArguments.Invalid("position=cursor 时没有有效选区，无法插入目录。");
                 }
-                return new WordWriteTarget(range.Start, range.End, "当前光标位置", "Word:TOC", false, true);
+                return new WordWriteTarget(range.Start, range.End, "当前光标位置", "Word:TOC");
             }
             finally
             {

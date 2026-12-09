@@ -170,7 +170,7 @@ namespace AutoOfficeMCP.Tools
             builder.AppendLine("# " + descriptor.ToolName);
             builder.AppendLine();
             builder.AppendLine("> 路由：/" + route.Key + "；应用：" + route.DisplayName +
-                               "；类别：" + descriptor.Category + "；风险级别：" + descriptor.RiskLevel + "。");
+                               "；类别：" + descriptor.Category + "。");
             builder.AppendLine("> 调用方式：`POST /mcp`，`tools/call(name=\"" + descriptor.ToolName + "\")`。");
             builder.AppendLine("> 返回总览：[" + route.DisplayName + " 工具说明](/" + route.Key + ")。");
             builder.AppendLine();

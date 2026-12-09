@@ -49,11 +49,6 @@ namespace Xlsx
                     ? Excel.XlSortOrder.xlDescending
                     : Excel.XlSortOrder.xlAscending;
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 Excel.Range keyRange = null;
                 try
@@ -84,17 +79,6 @@ namespace Xlsx
                 data["sortColumn"] = sortColumn;
                 data["order"] = sortOrder == Excel.XlSortOrder.xlDescending ? "desc" : "asc";
                 data["hasHeader"] = hasHeader;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "排序 " + targetRef,
-                    observation,
-                    data,
-                    "排序会移动单元格格式；自动撤销仅恢复值/公式/数字格式，不恢复字体、填充等视觉格式。");
 
                 return OperationResult.Succeed("排序完成：" + targetRef + "。", data, observation);
             }
@@ -129,7 +113,6 @@ namespace Xlsx
                         emptyData["sheet"] = context.SheetName;
                         emptyData["address"] = rangeAddress;
                         emptyData["cleared"] = false;
-                        ExcelUndoScope.RecordUnavailable(emptyData, "筛选状态不在区域快照范围内。");
                         return OperationResult.Succeed("当前没有自动筛选。", emptyData, unchanged);
                     }
 
@@ -151,7 +134,6 @@ namespace Xlsx
                     clearedData["sheet"] = context.SheetName;
                     clearedData["address"] = rangeAddress;
                     clearedData["cleared"] = true;
-                    ExcelUndoScope.RecordUnavailable(clearedData, "筛选状态不在区域快照范围内，未登记自动撤销。");
                     return OperationResult.Succeed("筛选已清除。", clearedData, clearedObservation);
                 }
 
@@ -173,11 +155,6 @@ namespace Xlsx
                 }
                 string criteria = criteriaToken.ToString();
 
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
                 context.Range.AutoFilter(Field: column, Criteria1: criteria);
 
                 Observation observation = Observation.Create(
@@ -191,17 +168,6 @@ namespace Xlsx
                 data["column"] = column;
                 data["criteria"] = criteria;
                 data["cleared"] = false;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "筛选 " + targetRef,
-                    observation,
-                    data,
-                    "筛选只改变行的可见状态，区域快照不包含 AutoFilter 状态，未登记自动撤销。");
 
                 return OperationResult.Succeed(
                     "筛选已应用：" + targetRef + " 第 " + column + " 列 " + criteria + "。",
@@ -235,11 +201,6 @@ namespace Xlsx
                     context.Range,
                     selected,
                     hasHeader);
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 object[] columnsObject = new object[selected.Length];
                 for (int index = 0; index < selected.Length; index++)
@@ -263,17 +224,6 @@ namespace Xlsx
                 data["removedRows"] = removed;
                 data["columns"] = new JArray(selected);
                 data["hasHeader"] = hasHeader;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    false,
-                    "删除重复行 " + targetRef,
-                    observation,
-                    data,
-                    "删除重复行会改变工作表结构，区域快照无法完整逆操作，未登记自动撤销。");
 
                 return OperationResult.Succeed(
                     "已删除 " + removed + " 行重复数据：" + targetRef + "。",
@@ -363,7 +313,6 @@ namespace Xlsx
                 data["sheet"] = context.SheetName;
                 data["address"] = rangeAddress;
                 data["rule"] = rule;
-                ExcelUndoScope.RecordUnavailable(data, "条件格式规则不在区域快照范围内，未登记自动撤销。");
                 return OperationResult.Succeed(
                     "已应用条件格式：" + targetRef + "（" + rule + "）。",
                     data,
@@ -384,11 +333,6 @@ namespace Xlsx
             {
                 ExcelComSupport.EnsureWritable(application, context.Workbook, context.Worksheet, "excel_merge_cells");
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 if (unmerge)
                 {
@@ -410,17 +354,6 @@ namespace Xlsx
                 data["sheet"] = context.SheetName;
                 data["address"] = rangeAddress;
                 data["unmerge"] = unmerge;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    false,
-                    (unmerge ? "取消合并 " : "合并 ") + targetRef,
-                    observation,
-                    data,
-                    "合并/取消合并会改变工作表结构，区域快照无法可靠回放，未登记自动撤销。");
 
                 return OperationResult.Succeed(
                     (unmerge ? "已取消合并 " : "已合并 ") + targetRef + "。",
@@ -451,11 +384,6 @@ namespace Xlsx
             {
                 ExcelComSupport.EnsureWritable(application, context.Workbook, context.Worksheet, "excel_autofit");
                 string rangeAddress = context.Range.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
 
                 application.Guard(delegate
                 {
@@ -498,17 +426,6 @@ namespace Xlsx
                 data["sheet"] = context.SheetName;
                 data["address"] = rangeAddress;
                 data["type"] = type;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "自动调整 " + targetRef,
-                    observation,
-                    data,
-                    "行高/列宽不在区域快照中，未登记自动撤销。");
 
                 return OperationResult.Succeed("自动调整完成：" + targetRef + "。", data, observation);
             }
@@ -553,15 +470,9 @@ namespace Xlsx
                     emptyData["address"] = rangeAddress;
                     emptyData["replacements"] = 0;
                     emptyData["find"] = findText;
-                    ExcelUndoScope.RecordUnavailable(emptyData, "没有发生修改，无需撤销。");
                     return OperationResult.Succeed("未找到匹配内容，未做修改。", emptyData, emptyObservation);
                 }
 
-                ExcelUndoScope undo = ExcelUndoScope.Capture(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress);
                 context.Range.Replace(
                     What: findText,
                     Replacement: replaceText,
@@ -582,17 +493,6 @@ namespace Xlsx
                 data["replace"] = replaceText;
                 data["matchCase"] = matchCase;
                 data["matchEntireCell"] = matchEntireCell;
-
-                undo.Complete(
-                    context.Workbook,
-                    context.Worksheet,
-                    context.Range,
-                    rangeAddress,
-                    true,
-                    "查找替换 " + targetRef,
-                    observation,
-                    data,
-                    null);
 
                 return OperationResult.Succeed(
                     "已替换 " + matches + " 处，目标 " + targetRef + "。",

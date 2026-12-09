@@ -132,13 +132,6 @@ namespace Office.WordTools
         {
             WordArguments args = new WordArguments(arguments);
             JArray rawIndexes = args.RequireArray("commentIndexes");
-            bool confirm = args.GetOptionalBool("confirm", false);
-            if (!confirm)
-            {
-                return OperationResult.Failed(
-                    OfficeErrorCode.INVALID_PARAMS,
-                    "word_comment_delete 是高危操作，必须显式传入 confirm=true；本次未删除任何批注。");
-            }
 
             List<int> requested = new List<int>();
             HashSet<int> seen = new HashSet<int>();
@@ -701,7 +694,7 @@ namespace Office.WordTools
                 delegate(Word.Document document)
                 {
                     return WordWriteTargets.Document(
-                        document, "文档正文", "Word:Document", true, false);
+                        document, "文档正文", "Word:Document");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -889,8 +882,7 @@ namespace Office.WordTools
                         true);
                     result.AddTargetRef("Word:Document");
                     return result;
-                },
-                true);
+                });
         }
 
         private static WordReplacementFormat ParseReplacementFormat(JObject formatObject)

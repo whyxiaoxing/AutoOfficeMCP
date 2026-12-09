@@ -248,21 +248,15 @@ namespace Xlsx
             Excel.Range startCell = null;
             try
             {
-                bool created = false;
                 target = ExcelExtensionSupport.FindWorksheet(workbook, resultSheetName);
-                ExcelUndoScope undo = null;
-                string beforeAddress = string.Empty;
                 if (target == null)
                 {
                     target = RangeResolver.CreateWorksheet(workbook, resultSheetName);
-                    created = true;
                 }
                 else
                 {
                     ExcelComSupport.EnsureWritable(application, workbook, target, "excel_search_all");
                     beforeRange = target.UsedRange;
-                    beforeAddress = beforeRange.AddressLocal();
-                    undo = ExcelUndoScope.Capture(workbook, target, beforeRange, beforeAddress);
                     Excel.Range clearRange = beforeRange;
                     application.Guard(delegate
                     {
@@ -309,25 +303,6 @@ namespace Xlsx
                 data["resultAddress"] = destinationAddress;
                 data["truncated"] = truncated;
 
-                if (created)
-                {
-                    ExcelUndoScope.RecordUnavailable(
-                        data,
-                        "搜索结果表为新建工作表，属于结构变更，区域快照无法撤销新增工作表。");
-                }
-                else
-                {
-                    undo.Complete(
-                        workbook,
-                        target,
-                        destination,
-                        destinationAddress,
-                        true,
-                        "写入搜索结果 " + targetRef,
-                        observation,
-                        data,
-                        "旧结果中的超链接不在区域快照中，自动撤销只恢复单元格值/公式/数字格式。");
-                }
                 return OperationResult.Succeed(summary, data, observation);
             }
             finally
@@ -826,12 +801,6 @@ namespace Xlsx
                     data["highlight"] = highlight;
                     data["highlightedCells"] = highlighted;
                     data["diffs"] = diffs;
-                    if (highlight)
-                    {
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "高亮使用单元格填充色，区域快照不包含视觉格式，未登记自动撤销。");
-                    }
 
                     Observation observation = Observation.Create(
                         "diff_sheets",

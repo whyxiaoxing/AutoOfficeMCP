@@ -4,10 +4,9 @@
   "appType": "ppt",
   "category": "幻灯片操作",
   "parameters": [
-    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；worker 每个作业显式打开该演示文稿、执行后关闭并退出进程，不依赖服务端已打开窗口；PPT 单实例在调度层串行化。" },
-    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=关闭时丢弃改动；save=关闭前保存。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。必填；每个文件对应一个 worker，同一文件的连续调用复用同一 worker 与已打开的演示文稿（不重复 Open/Close），文档在 worker 空闲超时或退出时释放；PPT 单实例在调度层串行化。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：none=不保存本次改动；save=保存到磁盘。读工具默认 none、写工具默认 save；写工具即使传 none 也以可写方式打开；失败也按策略保存（save 时失败前已执行的改动同样落盘）。" },
     { "name": "slideIndex", "type": "integer", "required": false, "description": "slideIndex 为 1 基；<=0 或省略时使用第 1 页（worker 作业无用户当前页语义）。" },
-    { "name": "keepLayout", "type": "boolean", "required": false, "description": "是否保留原版式，默认 true；false 时重置为空白版式。" },
-    { "name": "confirm", "type": "boolean", "required": false, "description": "必须为 true 才会清空。" }
+    { "name": "keepLayout", "type": "boolean", "required": false, "description": "是否保留原版式，默认 true；false 时重置为空白版式。" }
   ]
 }

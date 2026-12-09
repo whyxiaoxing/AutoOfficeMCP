@@ -107,7 +107,6 @@ namespace Xlsx
                         "目标工作簿已打开，未重复创建：" + fullPath,
                         false);
                     existingObservation.AddTargetRef(fullPath);
-                    ExcelUndoScope.RecordUnavailable(existingData, "文件已存在且已打开，未做修改。");
                     return OperationResult.Succeed(
                         "目标工作簿已打开，未重复创建：" + fullPath,
                         existingData,
@@ -124,7 +123,6 @@ namespace Xlsx
                     closedData["note"] = workerJob
                         ? "文件已存在；worker 作业内强制 openAfterCreate=false，未打开也未修改。"
                         : "文件已存在；overwrite=false 且 open=false，未打开也未修改。";
-                    ExcelUndoScope.RecordUnavailable(closedData, "未做修改。");
                     return OperationResult.Succeed(
                         "目标文件已存在，按参数未创建/打开。",
                         closedData,
@@ -147,7 +145,6 @@ namespace Xlsx
                         "目标文件已存在，已打开现有工作簿并关闭：" + fullPath,
                         false);
                     openedObservation.AddTargetRef(fullPath);
-                    ExcelUndoScope.RecordUnavailable(openedData, "打开现有工作簿属于只读生命周期操作，未修改内容。");
                     return OperationResult.Succeed(
                         "目标文件已存在，已打开现有工作簿核对后关闭：" + fullPath,
                         openedData,
@@ -237,9 +234,6 @@ namespace Xlsx
                         ? "worker 作业内创建后立即关闭工作簿；openAfterCreate 已强制为 false，保存结果见 saved/bytes。"
                         : "创建后立即关闭工作簿；openAfterCreate 仅影响响应语义，不表示延迟到作业结束关闭。";
                 }
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "新建工作簿属于文件生命周期操作，不在区域快照撤销范围内；请直接关闭/删除文件。");
 
                 Observation observation = Observation.Create(
                     "create_workbook",
@@ -447,9 +441,6 @@ namespace Xlsx
                 {
                     data["note"] = "CSV 另存只导出第一张工作表。";
                 }
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "另存副本不修改源工作簿内容/路径，不登记自动撤销；如需清理请删除目标文件。");
 
                 Observation observation = Observation.Create(
                     "save_as",
@@ -527,7 +518,6 @@ namespace Xlsx
                     if (!wasStructureProtected && !wasWindowsProtected)
                     {
                         JObject unchanged = BuildWorkbookProtectionData(application, workbook, string.Empty);
-                        ExcelUndoScope.RecordUnavailable(unchanged, "工作簿当前未受保护，无需取消。");
                         return OperationResult.Succeed(
                             "工作簿当前未受结构/窗口保护，未做修改。",
                             unchanged,
@@ -546,7 +536,6 @@ namespace Xlsx
                     if ((structure && wasStructureProtected) && (!windows || wasWindowsProtected))
                     {
                         JObject unchanged = BuildWorkbookProtectionData(application, workbook, string.Empty);
-                        ExcelUndoScope.RecordUnavailable(unchanged, "请求的保护状态已存在，未重复保护。");
                         return OperationResult.Succeed(
                             "工作簿已处于请求的保护状态，未重复保护。",
                             unchanged,
@@ -559,9 +548,6 @@ namespace Xlsx
                 data["action"] = protect ? "protect" : "unprotect";
                 data["changedStructure"] = wasStructureProtected != workbook.ProtectStructure;
                 data["changedWindows"] = wasWindowsProtected != workbook.ProtectWindows;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "工作簿保护状态不在区域快照中，未登记自动撤销。");
                 Observation observation = Observation.Create(
                     "protect_workbook",
                     protect ? "已保护工作簿（结构=" + structure + "，窗口=" + windows + "）。" : "已取消工作簿保护。",
@@ -594,7 +580,6 @@ namespace Xlsx
                 if (!wasProtected)
                 {
                     JObject unchanged = BuildWorkbookProtectionData(application, workbook, worksheet.Name);
-                    ExcelUndoScope.RecordUnavailable(unchanged, "工作表当前未受保护，无需取消。");
                     return OperationResult.Succeed(
                         "工作表当前未受保护，未做修改。",
                         unchanged,
@@ -607,7 +592,6 @@ namespace Xlsx
                 if (wasProtected)
                 {
                     JObject unchanged = BuildWorkbookProtectionData(application, workbook, worksheet.Name);
-                    ExcelUndoScope.RecordUnavailable(unchanged, "工作表已受保护，未重复保护；如需调整选项请先取消保护。");
                     return OperationResult.Succeed(
                         "工作表已受保护，未重复保护；如需调整细粒度选项请先取消保护。",
                         unchanged,
@@ -653,9 +637,6 @@ namespace Xlsx
             JObject data = BuildWorkbookProtectionData(application, workbook, worksheet.Name);
             data["action"] = protect ? "protect" : "unprotect";
             data["changed"] = wasProtected != protect;
-            ExcelUndoScope.RecordUnavailable(
-                data,
-                "工作表保护状态与细粒度选项不在区域快照中，未登记自动撤销。");
             Observation observation = Observation.Create(
                 "protect_workbook",
                 (protect ? "已保护工作表「" : "已取消工作表「") + worksheet.Name + "」的保护。",

@@ -134,7 +134,6 @@ namespace Xlsx
                 data["count"] = charts.Count;
                 data["charts"] = charts;
                 data["truncated"] = truncated;
-                ExcelUndoScope.RecordUnavailable(data, "图表列举为只读操作，无需撤销。");
                 Observation observation = Observation.Create(
                     "list_charts",
                     "已列出 " + charts.Count + " 个图表。",
@@ -498,7 +497,6 @@ namespace Xlsx
                             target.SheetName,
                             target.IsChartSheet,
                             0);
-                        ExcelUndoScope.RecordUnavailable(unchanged, "未提供任何更新参数，图表未修改。");
                         return OperationResult.Succeed(
                             "未提供任何更新参数，图表未修改。",
                             unchanged,
@@ -512,9 +510,6 @@ namespace Xlsx
                     partialData["sheet"] = target.SheetName;
                     partialData["changedFields"] = new JArray(changedFields);
                     partialData["error"] = ex.Message;
-                    ExcelUndoScope.RecordUnavailable(
-                        partialData,
-                        "已应用的图表属性不会自动回滚；请重新设置或重建图表。");
                     Observation partialObservation = Observation.Create(
                         "update_chart",
                         "图表更新中途失败，部分属性可能已生效：" + ex.Message,
@@ -535,9 +530,6 @@ namespace Xlsx
                     target.IsChartSheet,
                     0);
                 data["changedFields"] = new JArray(changedFields);
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "图表对象状态不在单元格区域快照范围内，未登记自动撤销。");
                 Observation observation = Observation.Create(
                     "update_chart",
                     "已更新图表「" + target.ChartName + "」的 " + changedFields.Count + " 项属性。",
@@ -604,9 +596,6 @@ namespace Xlsx
                 data["sheet"] = deletedSheet;
                 data["isChartSheet"] = isChartSheet;
                 data["deleted"] = true;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "图表删除属于对象级删除，单元格区域快照无法恢复，未登记自动撤销。");
                 Observation observation = Observation.Create(
                     "delete_chart",
                     "已删除图表「" + deletedName + "」。",

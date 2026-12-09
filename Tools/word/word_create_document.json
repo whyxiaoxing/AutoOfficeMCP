@@ -1,0 +1,13 @@
+{
+  "id": "word_create_document",
+  "name": "word_create_document",
+  "appType": "word",
+  "category": "文档工具",
+  "parameters": [
+    { "name": "path", "type": "string", "required": true, "description": "新建文档的保存路径（.docx/.docm/.doc；纯文件名按工作目录解析）。扩展名决定格式：.docm=宏格式（wdFormatXMLDocumentMacroEnabled=13）。" },
+    { "name": "content", "type": "string", "required": false, "description": "初始正文文本（写入文档主体；换行用 \\n）。" },
+    { "name": "vbaCode", "type": "string", "required": false, "description": "完整 Sub/Function 或裸语句（自动包成 Sub Auto_Run）。经 document.VBProject 注入初始化模块并随文件保存；只允许 .docm（.docx/.doc 会静默丢弃宏，已拒绝）。受 security.allowVba 门禁。" },
+    { "name": "overwrite", "type": "boolean", "required": false, "description": "目标文件已存在时是否覆盖，默认 false（存在即拒绝）。" }
+  ],
+  "notes": "toolManaged 工具：从 wordTemplatePath 配置的模板起稿，自行创建/保存/关闭，worker 不预打开、不代为保存（savePolicy 不适用）。"
+}

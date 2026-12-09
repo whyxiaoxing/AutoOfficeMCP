@@ -213,9 +213,6 @@ namespace Xlsx
                 data["verified"] = verified;
                 data["verificationNote"] = verificationNote;
                 data["restored"] = false;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "重算只刷新计算缓存，不改变单元格存储内容，未登记自动撤销。");
 
                 Observation observation = Observation.Create(
                     "recalculate",
@@ -558,7 +555,6 @@ namespace Xlsx
                     data["issues"] = new JArray();
                     data["samples"] = new JArray();
                     data["passed"] = true;
-                    ExcelUndoScope.RecordUnavailable(data, "引用审计为只读操作，无需撤销。");
                     return OperationResult.Succeed(
                         "目标区域没有公式，引用平移审计无事可做。",
                         data,
@@ -751,7 +747,6 @@ namespace Xlsx
                 data["samples"] = samples;
                 data["samplesPassed"] = samplesPassed;
                 data["passed"] = issueCount == 0 && samplesPassed;
-                ExcelUndoScope.RecordUnavailable(data, "引用审计为只读操作，无需撤销。");
 
                 string message = "引用平移审计完成：" + formulaCells.ToString(CultureInfo.InvariantCulture) +
                                  " 个公式，发现 " + issueCount.ToString(CultureInfo.InvariantCulture) +
@@ -1169,7 +1164,6 @@ namespace Xlsx
                 {
                     data["note"] = "区域过大，数字格式仅完整读取前 100000 个非空单元格；舍入/科学计数结论可能不完整。";
                 }
-                ExcelUndoScope.RecordUnavailable(data, "精度扫描为只读操作，无需撤销。");
 
                 string message = "精度扫描完成：" + issueCount.ToString(CultureInfo.InvariantCulture) +
                                  " 个问题（文本数值 " + textNumberCount.ToString(CultureInfo.InvariantCulture) +

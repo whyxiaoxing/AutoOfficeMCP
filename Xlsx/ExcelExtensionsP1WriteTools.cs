@@ -225,11 +225,6 @@ namespace Xlsx
                     startCell = (Excel.Range)outputWorksheet.Cells[source.Range.Row, outputColumn];
                     destination = startCell.Resize[rows, selectors.Count];
                     string outputAddress = destination.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        source.Workbook,
-                        outputWorksheet,
-                        destination,
-                        outputAddress);
 
                     application.Guard(delegate
                     {
@@ -249,17 +244,6 @@ namespace Xlsx
                     data["outputAddress"] = outputAddress;
                     data["outputRows"] = rows;
                     data["outputColumns"] = selectors.Count;
-
-                    undo.Complete(
-                        source.Workbook,
-                        outputWorksheet,
-                        destination,
-                        outputAddress,
-                        true,
-                        "正则提取写入 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed(
                         "正则提取完成：匹配 " + matchedCells + " 个单元格，已写入 " + targetRef + "。",
@@ -602,11 +586,6 @@ namespace Xlsx
                     startCell = (Excel.Range)outputWorksheet.Cells[source.Range.Row, outputColumn];
                     destination = startCell.Resize[rows, columns];
                     string outputAddress = destination.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        source.Workbook,
-                        outputWorksheet,
-                        destination,
-                        outputAddress);
 
                     application.Guard(delegate
                     {
@@ -623,17 +602,6 @@ namespace Xlsx
                     data["written"] = true;
                     data["outputSheet"] = outputWorksheet.Name;
                     data["outputAddress"] = outputAddress;
-
-                    undo.Complete(
-                        source.Workbook,
-                        outputWorksheet,
-                        destination,
-                        outputAddress,
-                        true,
-                        "人民币大写写入 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed(
                         "人民币大写转换完成：成功 " + convertedCount + " 个，已写入 " + targetRef + "。",
@@ -721,15 +689,6 @@ namespace Xlsx
                 int detectedCount = 0;
                 int fixedCount = 0;
                 int skippedCount = 0;
-                ExcelUndoScope undo = null;
-                if (fix)
-                {
-                    undo = ExcelUndoScope.Capture(
-                        context.Workbook,
-                        context.Worksheet,
-                        context.Range,
-                        rangeAddress);
-                }
 
                 for (int row = 0; row < rows; row++)
                 {
@@ -856,20 +815,6 @@ namespace Xlsx
                 if (fixedCount > 0)
                 {
                     observation.AddTargetRef(targetRef);
-                }
-
-                if (undo != null)
-                {
-                    undo.Complete(
-                        context.Workbook,
-                        context.Worksheet,
-                        context.Range,
-                        rangeAddress,
-                        true,
-                        "修复文本型数字 " + targetRef,
-                        observation,
-                        data,
-                        fixedCount == 0 ? "没有发生修改，无需撤销。" : null);
                 }
 
                 return OperationResult.Succeed(

@@ -125,9 +125,6 @@ namespace Xlsx
                     data["action"] = "delete";
                     data["name"] = name;
                     data["refersTo"] = oldRefersTo;
-                    ExcelUndoScope.RecordUnavailable(
-                        data,
-                        "命名区域属于工作簿元数据，区域快照无法撤销名称的增删改。");
                     return OperationResult.Succeed("已删除命名区域「" + name + "」。", data, observation);
                 }
 
@@ -185,9 +182,6 @@ namespace Xlsx
                     data["refersTo"] = normalizedRefersTo;
                     data["scope"] = sheetScope ? "sheet:" + sheetName : "workbook";
                     data["visible"] = visible;
-                    ExcelUndoScope.RecordUnavailable(
-                        data,
-                        "命名区域属于工作簿元数据，区域快照无法撤销名称的增删改。");
                     return OperationResult.Succeed("已创建命名区域「" + name + "」。", data, observation);
                 }
 
@@ -241,9 +235,6 @@ namespace Xlsx
                 updatedData["refersTo"] = normalizedRefersTo;
                 updatedData["scope"] = sheetScope ? "sheet:" + sheetName : "workbook";
                 updatedData["visible"] = visible;
-                ExcelUndoScope.RecordUnavailable(
-                    updatedData,
-                    "命名区域属于工作簿元数据，区域快照无法撤销名称的增删改。");
                 return OperationResult.Succeed(
                     "已更新命名区域「" + finalName + "」。",
                     updatedData,
@@ -402,9 +393,6 @@ namespace Xlsx
             data["deletedCount"] = deleted.Count;
             data["deleted"] = new JArray(deleted.ToArray());
             data["failed"] = new JArray(failed.ToArray());
-            ExcelUndoScope.RecordUnavailable(
-                data,
-                "命名区域属于工作簿元数据，区域快照无法撤销名称删除。");
             Observation observation = Observation.Create(
                 "named_range_manage",
                 "已清理断链命名区域 " + deleted.Count + " 个。",
@@ -560,9 +548,6 @@ namespace Xlsx
                     clearData["action"] = "clear";
                     clearData["sheet"] = context.SheetName;
                     clearData["address"] = context.Range.AddressLocal();
-                    ExcelUndoScope.RecordUnavailable(
-                        clearData,
-                        "数据验证规则不在区域快照中，未登记自动撤销。");
                     return OperationResult.Succeed("数据验证已清除。", clearData, clearObservation);
                 }
 
@@ -671,9 +656,6 @@ namespace Xlsx
                     partialData["type"] = typeText;
                     partialData["formula1"] = formula1;
                     partialData["formula2"] = formula2;
-                    ExcelUndoScope.RecordUnavailable(
-                        partialData,
-                        "数据验证规则不在区域快照中，未登记自动撤销。");
                     Observation partialObservation = Observation.Create(
                         "data_validation_manage",
                         "原数据验证已删除，新规则设置失败。",
@@ -703,9 +685,6 @@ namespace Xlsx
                 data["formula1"] = formula1;
                 data["formula2"] = formula2;
                 data["inCellDropdown"] = inCellDropdown;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "数据验证规则不在区域快照中，未登记自动撤销。");
                 return OperationResult.Succeed(
                     "数据验证已设置：" + context.FullAddress + "。",
                     data,
@@ -1034,9 +1013,6 @@ namespace Xlsx
                             {
                                 data["styleWarning"] = styleWarning;
                             }
-                            ExcelUndoScope.RecordUnavailable(
-                                data,
-                                "Excel 表属于结构/元数据变更，区域快照无法撤销表对象本身。");
 
                             Observation observation = Observation.Create(
                                 "table_manage",
@@ -1096,9 +1072,6 @@ namespace Xlsx
                         data["name"] = tableName;
                         data["sheet"] = tableSheet.Name;
                         data["range"] = oldRange;
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "Excel 表转普通区域属于结构变更，区域快照无法恢复表对象。");
                         Observation observation = Observation.Create(
                             "table_manage",
                             "已将 Excel 表「" + tableName + "」转换为普通区域。",
@@ -1160,9 +1133,6 @@ namespace Xlsx
                         data["sheet"] = tableSheet.Name;
                         data["column"] = columnToken;
                         data["totalsCalculation"] = calculation.ToString();
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "Excel 表汇总行属于表元数据，区域快照无法完整撤销。");
                         Observation observation = Observation.Create(
                             "table_manage",
                             "已为 Excel 表「" + target.Name + "」设置汇总行（" +
@@ -1194,9 +1164,6 @@ namespace Xlsx
                             data["name"] = target.Name;
                             data["sheet"] = tableSheet.Name;
                             data["range"] = resizeContext.Range.AddressLocal();
-                            ExcelUndoScope.RecordUnavailable(
-                                data,
-                                "Excel 表调整范围属于结构变更，区域快照无法恢复表对象。");
                             Observation observation = Observation.Create(
                                 "table_manage",
                                 "已调整 Excel 表「" + target.Name + "」范围。",
@@ -1224,9 +1191,6 @@ namespace Xlsx
                         data["oldName"] = oldName;
                         data["newName"] = newName;
                         data["sheet"] = tableSheet.Name;
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "Excel 表重命名属于元数据变更，区域快照无法撤销。");
                         Observation observation = Observation.Create(
                             "table_manage",
                             "Excel 表「" + oldName + "」已重命名为「" + newName + "」。",

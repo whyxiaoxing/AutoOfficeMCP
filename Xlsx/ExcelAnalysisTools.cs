@@ -145,11 +145,6 @@ namespace Xlsx
                 {
                     destination = target.Range.Resize[sourceColumns, sourceRows];
                     string targetAddressLocal = destination.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal);
 
                     application.Guard(delegate
                     {
@@ -181,17 +176,6 @@ namespace Xlsx
                     data["address"] = targetAddressLocal;
                     data["rows"] = sourceColumns;
                     data["columns"] = sourceRows;
-
-                    undo.Complete(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal,
-                        true,
-                        "转置数据到 " + targetRef,
-                        observation,
-                        data,
-                        "转置会粘贴源区域格式；自动撤销恢复值/公式/数字格式，不恢复字体、填充等视觉格式。");
 
                     return OperationResult.Succeed("数据转置完成：" + targetRef + "。", data, observation);
                 }
@@ -248,11 +232,6 @@ namespace Xlsx
                     destination = target.Range.Resize[sourceRows, Math.Max(sourceColumns, maxParts)];
                     destinationCell = (Excel.Range)target.Range.Cells[1, 1];
                     string targetAddressLocal = destination.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal);
 
                     bool isTab = delimiter == "\t";
                     bool isComma = delimiter == ",";
@@ -286,17 +265,6 @@ namespace Xlsx
                     data["address"] = targetAddressLocal;
                     data["delimiter"] = delimiter;
                     data["maxParts"] = maxParts;
-
-                    undo.Complete(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal,
-                        true,
-                        "拆分列 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed("分列完成：" + targetRef + "。", data, observation);
                 }
@@ -334,11 +302,6 @@ namespace Xlsx
                 {
                     destination = target.Range.Resize[sourceRows, 1];
                     string targetAddressLocal = destination.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal);
 
                     object[,] formulas = new object[sourceRows, 1];
                     string escapedDelimiter = delimiter.Replace("\"", "\"\"");
@@ -379,17 +342,6 @@ namespace Xlsx
                     data["address"] = targetAddressLocal;
                     data["delimiter"] = delimiter;
                     data["formulaEngine"] = engine;
-
-                    undo.Complete(
-                        target.Workbook,
-                        target.Worksheet,
-                        destination,
-                        targetAddressLocal,
-                        true,
-                        "合并列到 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed("列合并完成：" + targetRef + "。", data, observation);
                 }
@@ -701,11 +653,6 @@ namespace Xlsx
                 {
                     writeRange = target.Range.Resize[output.Count, outputColumns];
                     string targetAddressLocal = writeRange.AddressLocal();
-                    ExcelUndoScope undo = ExcelUndoScope.Capture(
-                        target.Workbook,
-                        target.Worksheet,
-                        writeRange,
-                        targetAddressLocal);
 
                     object[,] matrix = new object[output.Count, outputColumns];
                     for (int row = 0; row < output.Count; row++)
@@ -739,17 +686,6 @@ namespace Xlsx
                     data["address"] = targetAddressLocal;
                     data["outputRows"] = output.Count;
                     data["outputColumns"] = outputColumns;
-
-                    undo.Complete(
-                        target.Workbook,
-                        target.Worksheet,
-                        writeRange,
-                        targetAddressLocal,
-                        true,
-                        summary + " 输出 " + targetRef,
-                        observation,
-                        data,
-                        null);
 
                     return OperationResult.Succeed(summary + " 输出到 " + targetRef + "。", data, observation);
                 }
@@ -807,9 +743,6 @@ namespace Xlsx
 
                     usedRange = targetSheet.Range["A1"].Resize[endRow, sourceColumns];
                     string usedAddress = usedRange.AddressLocal();
-                    ExcelUndoScope undo = createdSheet
-                        ? ExcelUndoScope.Failed("报表写入新建工作表，执行前不存在可快照区域。")
-                        : ExcelUndoScope.Capture(source.Workbook, targetSheet, usedRange, usedAddress);
 
                     copyDestination = targetSheet.Range["A" + dataStartRow.ToString(CultureInfo.InvariantCulture)];
                     application.Guard(delegate
@@ -907,20 +840,6 @@ namespace Xlsx
                                 chartInfo.Value<string>("sheet"),
                                 chartInfo.Value<string>("chartName")));
                     }
-
-                    string undoSummary = "生成报表 " + targetSheet.Name;
-                    undo.Complete(
-                        source.Workbook,
-                        targetSheet,
-                        usedRange,
-                        usedAddress,
-                        false,
-                        undoSummary,
-                        observation,
-                        data,
-                        createdSheet
-                            ? "报表写入新建工作表，无法通过区域快照撤销整个新表。"
-                            : "报表复制了源区域格式；自动撤销仅恢复值/公式/数字格式，不恢复视觉格式。");
 
                     return OperationResult.Succeed(
                         "报表已生成：" + targetSheet.Name + "。",

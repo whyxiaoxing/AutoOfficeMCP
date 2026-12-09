@@ -41,8 +41,6 @@ namespace AutoOfficeMCP.Tools
 
         public string Category { get; set; }
 
-        public string RiskLevel { get; set; }
-
         public List<ToolParameter> Parameters { get; private set; }
 
         public string SourceFile { get; set; }
@@ -63,11 +61,6 @@ namespace AutoOfficeMCP.Tools
                 }
                 return Name;
             }
-        }
-
-        public bool IsHighRisk
-        {
-            get { return string.Equals(RiskLevel, "high", StringComparison.OrdinalIgnoreCase); }
         }
 
         /// <summary>

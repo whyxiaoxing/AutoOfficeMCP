@@ -36,12 +36,6 @@
       "description": "对比稿输出路径；相对路径按原始文档目录解析，无扩展名补 .docx。"
     },
     {
-      "name": "confirm",
-      "type": "boolean",
-      "required": false,
-      "description": "覆盖已存在对比稿时必须为 true。"
-    },
-    {
       "name": "author",
       "type": "string",
       "required": false,

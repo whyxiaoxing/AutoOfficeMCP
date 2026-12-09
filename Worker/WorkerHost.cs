@@ -10,7 +10,6 @@ using Office;
 using Office.Config;
 using Office.Contracts;
 using Office.Parallel;
-using Office.Undo;
 using Excel = Microsoft.Office.Interop.Excel;
 using Word = Microsoft.Office.Interop.Word;
 using PowerPoint = Microsoft.Office.Interop.PowerPoint;
@@ -18,9 +17,10 @@ using PowerPoint = Microsoft.Office.Interop.PowerPoint;
 namespace AutoOfficeMCP.Worker
 {
     /// <summary>
-    /// worker 进程宿主：一个进程 = 一个 userId + 一个 app + 一个 STA 线程 + 一个作业 + 一个 Application。
-    /// 不启动 HTTP/SSE/MCP 协议；从命名管道读取唯一作业请求，返回结果后进程退出。
-    /// Application 的创建/打开/保存/Close/Quit 全部由 ParallelStaJobRunner 在同一次作业内完成。
+    /// worker 进程宿主：一个进程 = 一个 userId + 一个 app + 一个文件 + 一个 STA 线程 + 一个 Application。
+    /// 不启动 HTTP/SSE/MCP 协议；从命名管道循环读取同文件作业请求，逐个返回结果。
+    /// Application 与已打开文档由 ParallelStaJobRunner/WorkerResourceCache 在进程内持有，
+    /// 作业结束不关闭，直到 shutdown、管道关闭或 Office 进程消失才统一收口。
     /// </summary>
     public static class WorkerHost
     {
@@ -97,6 +97,36 @@ namespace AutoOfficeMCP.Worker
                 if (state != null)
                 {
                     Volatile.Write(ref state.OfficePid, pid);
+                }
+            };
+            // 归属确定后立即上报 Office PID：即使作业超时、worker 被强杀，
+            // 网关仍能按此 PID 清理残留 Office 进程。
+            // 2026-12-02：附着实例也要上报（ApplicationOwned=false）——PowerPoint 单实例下
+            // 多个 worker 会共享同一 POWERPNT，池需要看到全部使用者才能判断何时可以清理。
+            ParallelStaJobRunner.OfficeApplicationOwnership = delegate(int pid, bool owned)
+            {
+                if (pid <= 0)
+                {
+                    return;
+                }
+                if (owned)
+                {
+                    officePid = pid;
+                }
+                WorkerControlMessage notice = new WorkerControlMessage();
+                notice.Type = "application";
+                notice.UserId = userId;
+                notice.App = appType;
+                notice.OfficePid = pid;
+                notice.ApplicationOwned = owned;
+                notice.TimestampUtc = DateTime.UtcNow.ToString("o");
+                try
+                {
+                    WriteLine(writer, writerSync, WorkerProtocol.Serialize(notice));
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("[worker] 上报自建 Office 进程失败：" + ex.Message);
                 }
             };
             // 作业收尾 Quit 会导致 Office 进程退出；先停掉看门狗，避免把正常收尾误判为中途被杀。
@@ -209,8 +239,10 @@ namespace AutoOfficeMCP.Worker
 
                     WorkerJobResponse response = ExecuteJob(request, userId, appType);
                     WriteLine(writer, writerSync, WorkerProtocol.Serialize(response));
-                    // 一进程一作业：结果写回后立即退出，下一次作业由调度器拉起新进程/新 Application。
-                    break;
+                    // 每文件一个 worker：作业结束后继续等待下一个作业，
+                    // Application 与已打开文档保留在进程缓存中供同文件后续作业复用。
+                    // worker 只在 shutdown、管道关闭、或 Office 进程消失时退出。
+                    continue;
                 }
                 return 0;
             }
@@ -221,6 +253,16 @@ namespace AutoOfficeMCP.Worker
             }
             finally
             {
+                // 进程结束前收口：关闭缓存文档、按归属 Quit/Kill 自建 Office。
+                // 文档跟随 worker 生命周期——进程死则文档与锁自然释放。
+                try
+                {
+                    ParallelStaJobRunner.ReleaseWorkerResources();
+                }
+                catch (Exception releaseError)
+                {
+                    Console.Error.WriteLine("[worker] 释放进程缓存失败：" + releaseError.Message);
+                }
                 if (comWatchdogTimer != null)
                 {
                     comWatchdogTimer.Dispose();
@@ -245,8 +287,9 @@ namespace AutoOfficeMCP.Worker
                 DisposeQuietly(reader);
                 DisposeQuietly(writer);
                 DisposeQuietly(pipe);
-                // Application 的 Close/Quit/RCW 释放由 ParallelStaJobRunner 在作业收尾完成；
-                // worker 进程退出即保证不复用同一 Application 处理下一份文档。
+                // Application 与已打开文档由上面的 ReleaseWorkerResources 统一收口；
+                // worker 崩溃/被强杀时进程消失，文档句柄随进程释放，
+                // 自建 Office 进程由网关按上报的 PID 清理。
             }
         }
 
@@ -395,7 +438,6 @@ namespace AutoOfficeMCP.Worker
             response.ApplicationStartupFailed = outcome.ApplicationStartupFailed;
             response.OfficePid = outcome.OfficeProcessId;
             response.SaveSkippedReason = outcome.SaveSkippedReason ?? string.Empty;
-            response.UndoNodesRemoved = outcome.UndoNodesRemoved;
             response.SaveVerified = outcome.SaveVerified;
             response.SaveVerificationNote = outcome.SaveVerificationNote ?? string.Empty;
             response.SaveChangedOnDisk = outcome.SaveChangedOnDisk;
@@ -407,59 +449,44 @@ namespace AutoOfficeMCP.Worker
             response.SaveAfterLastWriteUtc = outcome.SaveAfterLastWriteUtc ?? string.Empty;
         }
 
-        private static void QuitExcel(Excel.Application application)
+        /// <summary>
+        /// 结果写回后的等待：只接受 shutdown，忽略后续 job/cancel；
+        /// 管道关闭（网关退出/被杀）或读取失败时返回，worker 随后退出。
+        /// </summary>
+        private static void WaitForShutdown(StreamReader reader)
         {
-            if (application == null)
+            if (reader == null)
             {
                 return;
             }
-            try
+            while (true)
             {
-                application.DisplayAlerts = false;
-                application.Quit();
+                string line;
+                try
+                {
+                    line = reader.ReadLine();
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("[worker] 等待网关收口失败：" + ex.Message);
+                    return;
+                }
+                if (line == null)
+                {
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+                if (string.Equals(
+                        WorkerProtocol.GetMessageType(line),
+                        "shutdown",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
             }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[worker] Quit Excel 失败：" + ex.Message);
-            }
-            Release(application);
-        }
-
-        private static void QuitWord(Word.Application application)
-        {
-            if (application == null)
-            {
-                return;
-            }
-            try
-            {
-                application.DisplayAlerts = Word.WdAlertLevel.wdAlertsNone;
-                object saveChanges = Word.WdSaveOptions.wdDoNotSaveChanges;
-                object missing = Type.Missing;
-                application.Quit(ref saveChanges, ref missing, ref missing);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[worker] Quit Word 失败：" + ex.Message);
-            }
-            Release(application);
-        }
-
-        private static void QuitPowerPoint(PowerPoint.Application application)
-        {
-            if (application == null)
-            {
-                return;
-            }
-            try
-            {
-                application.Quit();
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[worker] Quit PowerPoint 失败：" + ex.Message);
-            }
-            Release(application);
         }
 
         private static void WriteLine(StreamWriter writer, object sync, string line)

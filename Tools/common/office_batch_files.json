@@ -4,7 +4,6 @@
   "appType": "common",
   "category": "orchestration",
   "parameters": [
-    { "name": "items", "type": "array", "required": true, "description": "作业数组，元素形状 {\"app\":\"excel|word|ppt\",\"tool\":\"已注册工具名\",\"file\":\"显式文件路径\",\"arguments\":{...},\"savePolicy\":\"none|save\",\"timeoutSec\":正整数秒}。app、file、tool 必填；arguments、timeoutSec 可省略；savePolicy 省略时写工具默认 save、读工具默认 none；禁止 toolManaged 工具。" },
-    { "name": "confirm", "type": "boolean", "required": false, "description": "本工具为高危工具，协议层要求调用时设置 confirm=true；子工具的高危确认仍由子工具自己的 arguments.confirm 控制。" }
+    { "name": "items", "type": "array", "required": true, "description": "作业数组，元素形状 {\"app\":\"excel|word|ppt\",\"tool\":\"已注册工具名\",\"file\":\"显式文件路径\",\"arguments\":{...},\"savePolicy\":\"none|save\",\"timeoutSec\":正整数秒}。app、file、tool 必填；arguments、timeoutSec 可省略；savePolicy 省略时写工具默认 save、读工具默认 none；禁止 toolManaged 工具。注意：ppt_execute_vba 等同步 VBA 调用不提供超时中断保证，VBA 挂起会占住 PowerPoint 实例，需人工停止。" }
   ]
 }

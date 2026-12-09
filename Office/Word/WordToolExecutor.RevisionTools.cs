@@ -247,11 +247,10 @@ namespace Office.WordTools
                         return WordWriteTargets.Paragraph(
                             document,
                             paragraphIndex.Value,
-                            "Word:Paragraph:" + paragraphIndex.Value,
-                            true);
+                            "Word:Paragraph:" + paragraphIndex.Value);
                     }
                     return WordWriteTargets.Selection(
-                        application, "当前选区", "Word:Selection", false, true);
+                        application, "当前选区", "Word:Selection");
                 },
                 delegate(Word.Document document, WordWriteTarget target)
                 {
@@ -420,7 +419,6 @@ namespace Office.WordTools
             string originalPath = args.RequireString("originalPath");
             string revisedPath = args.RequireString("revisedPath");
             string outputPath = args.RequireString("outputPath");
-            bool confirm = args.GetOptionalBool("confirm", false);
             string author = args.Has("author")
                 ? args.GetOptionalString("author", "AutoOfficeMCP")
                 : "AutoOfficeMCP";
@@ -452,11 +450,6 @@ namespace Office.WordTools
                 return OperationResult.Failed(OfficeErrorCode.READ_ONLY, directoryError);
             }
             bool existed = File.Exists(output);
-            if (existed && !confirm)
-            {
-                return OperationResult.Cancelled(
-                    "对比稿已存在：" + output + "。如需覆盖，请显式传 confirm=true；本次未写入文件。");
-            }
 
             Word.Documents documents = null;
             Word.Document original = null;

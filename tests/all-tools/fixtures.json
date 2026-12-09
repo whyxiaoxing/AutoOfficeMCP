@@ -162,9 +162,7 @@
           "visible": true
         }
       ],
-      "truncated": false,
-      "undoRestorable": false,
-      "undoReason": "图表列举为只读操作，无需撤销。"
+      "truncated": false
     },
     "chart_name": "Format!Chart 1",
     "merged": {
@@ -181,9 +179,7 @@
         }
       ],
       "scannedCells": 1600,
-      "truncated": false,
-      "undoRestorable": false,
-      "undoReason": "合并单元格列举为只读操作，无需撤销。"
+      "truncated": false
     }
   },
   "ppt": {

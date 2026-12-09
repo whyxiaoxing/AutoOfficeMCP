@@ -1,0 +1,18 @@
+{
+  "id": "ppt_hyperlink",
+  "name": "ppt_hyperlink",
+  "appType": "ppt",
+  "category": "内容编辑",
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：list 默认 none；set/remove 默认 save。" },
+    { "name": "slideIndex", "type": "integer", "required": true, "description": "目标页（1 基，必填）。" },
+    { "name": "shapeId", "type": "integer", "required": true, "description": "目标形状 ID（来自 ppt_list_shapes，含组内递归查找，必填）。" },
+    { "name": "action", "type": "string", "required": false, "enum": ["set", "remove", "list"], "description": "set（默认）=设置超链接；remove=移除；list=只读返回现有超链接。" },
+    { "name": "url", "type": "string", "required": false, "description": "action=set 必填：链接地址（http/https/mailto/文件路径）。" },
+    { "name": "textStart", "type": "integer", "required": false, "description": "文字级链接起始字符（1 基）；省略时作用于整个形状。" },
+    { "name": "textLength", "type": "integer", "required": false, "description": "文字级链接长度；省略时从 textStart 到文字末尾。" },
+    { "name": "remove", "type": "boolean", "required": false, "description": "等价于 action=remove 的布尔写法。" }
+  ],
+  "notes": "data.hyperlinks 返回形状现有超链接清单（address/subAddress），便于改前确认；文字级参数 textStart>0 时只对指定文字范围生效。"
+}

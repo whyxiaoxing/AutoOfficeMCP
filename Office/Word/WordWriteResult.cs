@@ -21,14 +21,6 @@ namespace Office.WordTools
 
         public bool? Changed { get; set; }
 
-        public int? AfterStart { get; set; }
-
-        public int? AfterEnd { get; set; }
-
-        public bool Structural { get; set; }
-
-        public string UndoReason { get; set; }
-
         public List<string> TargetRefs { get; private set; }
 
         public WordWriteResult()
@@ -80,20 +72,6 @@ namespace Office.WordTools
             {
                 TargetRefs.Add(targetRef);
             }
-            return this;
-        }
-
-        public WordWriteResult WithAfterRange(int start, int end)
-        {
-            AfterStart = start;
-            AfterEnd = end;
-            return this;
-        }
-
-        public WordWriteResult AsStructural(string undoReason)
-        {
-            Structural = true;
-            UndoReason = undoReason;
             return this;
         }
     }

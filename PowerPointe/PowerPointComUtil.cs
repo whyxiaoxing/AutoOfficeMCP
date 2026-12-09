@@ -615,25 +615,6 @@ namespace PowerPointe
             return string.Empty;
         }
 
-        /// <summary>开始一个 PowerPoint 原生撤销组；旧版本不支持时返回 false。</summary>
-        public static bool TryStartUndoEntry(PowerPoint.Application application)
-        {
-            if (application == null)
-            {
-                return false;
-            }
-            try
-            {
-                dynamic dynamicApplication = application;
-                dynamicApplication.StartNewUndoEntry();
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
         public static PowerPoint.PpParagraphAlignment MapParagraphAlignment(string alignment)
         {
             string key = NormalizeKey(alignment);

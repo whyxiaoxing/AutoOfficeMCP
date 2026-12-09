@@ -63,7 +63,7 @@ namespace AutoOfficeMCP.Protocol
 
         /// <summary>
         /// 按工具名执行已注册工具，供 office_batch 等跨工具调度使用。
-        /// 与 tools/call 共用注册表查找、高危 confirm 门禁和执行器发现路由；
+        /// 与 tools/call 共用注册表查找和执行器发现路由；
         /// 未知/已禁用工具返回 INVALID_PARAMS 的 ToolResult，而不是 JSON-RPC error。
         /// </summary>
         public ToolResult ExecuteToolByName(string toolName, JObject arguments)
@@ -333,15 +333,6 @@ namespace AutoOfficeMCP.Protocol
             }
             arguments = normalizedArguments;
 
-            if (descriptor.IsHighRisk && !IsConfirmed(arguments))
-            {
-                return FailTool(
-                    descriptor,
-                    "CONFIRMATION_REQUIRED",
-                    "高风险工具 " + descriptor.ToolName + " 需要显式确认：请在 arguments 中设置 confirm=true 后重试。",
-                    true);
-            }
-
             string clipboardMessage;
             if (!ClipboardGuard.EnsureAllowed(descriptor.ToolName, out clipboardMessage))
             {
@@ -373,15 +364,6 @@ namespace AutoOfficeMCP.Protocol
                 return FailTool(descriptor, "INVALID_PARAMS", pathError, false);
             }
             arguments = normalizedArguments;
-
-            if (descriptor.IsHighRisk && !IsConfirmed(arguments))
-            {
-                return FailTool(
-                    descriptor,
-                    "CONFIRMATION_REQUIRED",
-                    "高风险工具 " + descriptor.ToolName + " 需要显式确认：请在 arguments 中设置 confirm=true 后重试。",
-                    true);
-            }
 
             string clipboardMessage;
             if (!ClipboardGuard.EnsureAllowed(descriptor.ToolName, out clipboardMessage))
@@ -604,6 +586,16 @@ namespace AutoOfficeMCP.Protocol
                 {
                     token = arguments["originalPath"];
                 }
+                else if (string.Equals(toolName, "ppt_create_presentation", StringComparison.Ordinal)
+                         || string.Equals(toolName, "word_create_document", StringComparison.Ordinal))
+                {
+                    // 创建类 toolManaged 工具的主参数是 path（目标文件尚不存在，不走 file 语义）。
+                    token = arguments["path"];
+                    if (token == null || token.Type == JTokenType.Null)
+                    {
+                        token = arguments["filePath"];
+                    }
+                }
             }
             if (token == null || token.Type != JTokenType.String)
             {
@@ -678,21 +670,6 @@ namespace AutoOfficeMCP.Protocol
                 payload["recoverable"] = result.Recoverable;
             }
             return payload;
-        }
-
-        private static bool IsConfirmed(JObject arguments)
-        {
-            if (arguments == null)
-            {
-                return false;
-            }
-
-            JToken confirm = arguments["confirm"];
-            if (confirm == null || confirm.Type != JTokenType.Boolean)
-            {
-                return false;
-            }
-            return confirm.Value<bool>();
         }
 
         private static string GetString(JObject root, string propertyName)

@@ -4,7 +4,7 @@
   "appType": "word",
   "category": "write",
   "parameters": [
-    { "name": "file", "type": "string", "required": true, "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 在本次作业中显式打开，作业结束后关闭文档并退出进程。" },
+    { "name": "file", "type": "string", "required": true, "description": "目标 Word 文档路径（.docx/.doc/.docm 等）；由 worker 打开；同一文件的连续调用复用同一 worker 与已打开的文档（文档在 worker 空闲超时或退出时释放）。" },
     { "name": "savePolicy", "type": "string", "enum": ["none", "save"], "required": false, "description": "保存策略：none|save；读工具默认 none，写工具默认 save；写工具即使 none 也以可写方式打开；失败也按策略保存。" },
     { "name": "action", "type": "string", "required": false, "description": "get（默认）/ set。" },
     { "name": "target", "type": "string", "required": false, "description": "shape（默认）/ document；document 当前不支持并返回 INVALID_PARAMS。" },

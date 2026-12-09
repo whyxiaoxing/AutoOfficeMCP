@@ -2,7 +2,6 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Office.Config;
-using Office.Undo;
 using Excel = Microsoft.Office.Interop.Excel;
 using ExcelApplication = Microsoft.Office.Interop.Excel.Application;
 using WordApplication = Microsoft.Office.Interop.Word.Application;
@@ -25,11 +24,9 @@ namespace Office
     /// 1) 优先附着运行中的 Excel/Word（Marshal.GetActiveObject）；
     /// 2) MK_E_UNAVAILABLE 时按 config.json 决定是否 new Application()；
     /// 3) 所有公共 COM 入口断言 STA；
-    /// 4) 会话级 SemaphoreSlim(1,1) 排队执行，超时返回 SERVER_BUSY；
-    /// 5) 持有跨工具调用的撤销节点栈。
+    /// 4) 会话级 SemaphoreSlim(1,1) 排队执行，超时返回 SERVER_BUSY。
     ///
-    /// 用法：OfficeSession.GetExcel() / OfficeSession.RunExcel("工具名", app => {...})；
-    /// 撤销栈：OfficeSession.UndoStack。
+    /// 用法：OfficeSession.GetExcel() / OfficeSession.RunExcel("工具名", app => {...})。
     /// </summary>
     public static class OfficeSession
     {
@@ -40,7 +37,6 @@ namespace Office
 
         private static readonly object SyncRoot = new object();
         private static readonly SemaphoreSlim SessionGate = new SemaphoreSlim(1, 1);
-        private static readonly UndoStack SessionUndoStack = new UndoStack();
 
         private static ExcelApplication _excel;
         private static WordApplication _word;
@@ -60,10 +56,6 @@ namespace Office
 
         [ThreadStatic]
         private static PowerPointApplication _powerPointApplicationOverride;
-
-        // T10：每个常驻 STA worker 持有独立撤销栈，避免 A 用户撤销 B 用户的修改。
-        [ThreadStatic]
-        private static UndoStack _undoStackOverride;
 
         // T06：worker 作业的文档上下文载体，全部线程静态、仅对设置它的线程可见；
         // 作业结束 Dispose 后恢复上一层（支持嵌套），严禁跨作业持有。
@@ -101,25 +93,6 @@ namespace Office
         public static bool IsWorkerJob
         {
             get { return _workerJob; }
-        }
-
-        /// <summary>跨工具调用的撤销节点栈；只保存 Restorable=true 的节点。</summary>
-        public static UndoStack UndoStack
-        {
-            get { return _undoStackOverride ?? SessionUndoStack; }
-        }
-
-        /// <summary>T10：在本线程覆盖 UndoStack，仅供常驻 STA worker 使用；Dispose 恢复上一层。</summary>
-        public static IDisposable UseUndoStack(UndoStack stack)
-        {
-            ComHelper.EnsureSta("OfficeSession.UseUndoStack");
-            if (stack == null)
-            {
-                throw new ArgumentNullException("stack");
-            }
-            UndoStack previous = _undoStackOverride;
-            _undoStackOverride = stack;
-            return new ApplicationOverrideScope(delegate { _undoStackOverride = previous; });
         }
 
         /// <summary>Excel 实例来源：attached / launched / not-connected。</summary>

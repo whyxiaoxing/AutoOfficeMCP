@@ -125,32 +125,6 @@ namespace Office.WordTools
             return false;
         }
 
-        public static JObject BuildDiff(JObject before, JObject after)
-        {
-            JObject diff = new JObject();
-            if (before == null || after == null)
-            {
-                diff["available"] = false;
-                return diff;
-            }
-
-            diff["documentTextChanged"] = !JToken.DeepEquals(
-                before["documentTextHash"], after["documentTextHash"]);
-            diff["selectionChanged"] = !JToken.DeepEquals(
-                before["selectionTextHash"], after["selectionTextHash"]);
-            diff["selectionFormatChanged"] = !JToken.DeepEquals(
-                before["selectionFormatHash"], after["selectionFormatHash"]);
-            diff["paragraphDelta"] = ReadInt(after, "paragraphCount") - ReadInt(before, "paragraphCount");
-            diff["tableDelta"] = ReadInt(after, "tableCount") - ReadInt(before, "tableCount");
-            diff["inlineShapeDelta"] = ReadInt(after, "inlineShapeCount") - ReadInt(before, "inlineShapeCount");
-            diff["floatingShapeDelta"] = ReadInt(after, "floatingShapeCount") - ReadInt(before, "floatingShapeCount");
-            diff["commentDelta"] = ReadInt(after, "commentCount") - ReadInt(before, "commentCount");
-            diff["revisionDelta"] = ReadInt(after, "revisionCount") - ReadInt(before, "revisionCount");
-            diff["fieldDelta"] = ReadInt(after, "fieldCount") - ReadInt(before, "fieldCount");
-            diff["equationDelta"] = ReadInt(after, "equationCount") - ReadInt(before, "equationCount");
-            return diff;
-        }
-
         private static int CountTables(Word.Document document)
         {
             Word.Tables collection = null;

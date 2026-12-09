@@ -72,9 +72,6 @@ namespace Xlsx
                 data["name"] = name;
                 data["index"] = created.Index;
                 data["position"] = string.IsNullOrWhiteSpace(position) ? "after" : position;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "新建工作表属于结构变更，T02 区域快照无法撤销，未登记自动撤销。");
                 return OperationResult.Succeed("工作表已创建：" + name + "。", data, observation);
             }
             finally
@@ -111,7 +108,6 @@ namespace Xlsx
 
                 usedRange = worksheet.UsedRange;
                 string usedAddress = usedRange.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(workbook, worksheet, usedRange, usedAddress);
                 int sheetIndex = worksheet.Index;
 
                 application.Guard(delegate { worksheet.Delete(); });
@@ -125,16 +121,6 @@ namespace Xlsx
                 JObject data = new JObject();
                 data["name"] = name;
                 data["index"] = sheetIndex;
-                undo.Complete(
-                    workbook,
-                    worksheet,
-                    null,
-                    null,
-                    false,
-                    "删除工作表 " + name,
-                    observation,
-                    data,
-                    "删除工作表属于结构变更，区域快照无法恢复已删除的工作表，未登记自动撤销。");
 
                 return OperationResult.Succeed("工作表已删除：" + name + "。", data, observation);
             }
@@ -179,7 +165,6 @@ namespace Xlsx
                     JObject unchangedData = new JObject();
                     unchangedData["oldName"] = oldName;
                     unchangedData["newName"] = newName;
-                    ExcelUndoScope.RecordUnavailable(unchangedData, "没有发生修改，无需撤销。");
                     return OperationResult.Succeed("新旧工作表名相同，未做修改。", unchangedData, unchanged);
                 }
 
@@ -193,7 +178,6 @@ namespace Xlsx
                 ExcelComSupport.EnsureWritable(application, workbook, worksheet, "excel_rename_sheet");
                 usedRange = worksheet.UsedRange;
                 string usedAddress = usedRange.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(workbook, worksheet, usedRange, usedAddress);
 
                 application.Guard(delegate { worksheet.Name = newName; });
 
@@ -206,16 +190,6 @@ namespace Xlsx
                 JObject data = new JObject();
                 data["oldName"] = oldName;
                 data["newName"] = newName;
-                undo.Complete(
-                    workbook,
-                    worksheet,
-                    usedRange,
-                    usedAddress,
-                    false,
-                    "重命名工作表 " + oldName + " -> " + newName,
-                    observation,
-                    data,
-                    "重命名属于结构变更，区域快照仍引用旧表名，无法自动回放，未登记自动撤销。");
 
                 return OperationResult.Succeed("工作表已重命名：" + oldName + " -> " + newName + "。", data, observation);
             }
@@ -290,9 +264,6 @@ namespace Xlsx
                 data["sourceName"] = sourceName;
                 data["newName"] = newName;
                 data["index"] = copied.Index;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "复制工作表属于结构变更，区域快照无法撤销新增工作表，未登记自动撤销。");
                 return OperationResult.Succeed(
                     "工作表已复制：" + sourceName + " -> " + newName + "。",
                     data,
@@ -404,8 +375,6 @@ namespace Xlsx
 
                 string targetAddress = target.AddressLocal();
                 usedRange = worksheet.UsedRange;
-                string usedAddress = usedRange.AddressLocal();
-                ExcelUndoScope undo = ExcelUndoScope.Capture(workbook, worksheet, usedRange, usedAddress);
 
                 application.Guard(delegate
                 {
@@ -439,20 +408,6 @@ namespace Xlsx
                 data["action"] = action;
                 data["unhide"] = unhide;
                 data["address"] = targetAddress;
-
-                string reason = action == "hide"
-                    ? "隐藏/显示状态不在区域快照中，未登记自动撤销。"
-                    : "插入/删除行列会改变工作表结构，区域快照无法完整逆操作，未登记自动撤销。";
-                undo.Complete(
-                    workbook,
-                    worksheet,
-                    action == "hide" ? target : usedRange,
-                    action == "hide" ? targetAddress : usedAddress,
-                    false,
-                    verb + "行列 " + targetRef,
-                    observation,
-                    data,
-                    reason);
 
                 return OperationResult.Succeed("已" + verb + "：" + targetRef + "。", data, observation);
             }
@@ -522,9 +477,6 @@ namespace Xlsx
             JObject data = new JObject();
             data["sheet"] = sheetName;
             data["protected"] = protectedState;
-            ExcelUndoScope.RecordUnavailable(
-                data,
-                "工作表保护状态不在区域快照中，未登记自动撤销。");
             return OperationResult.Succeed(message, data, observation);
         }
 

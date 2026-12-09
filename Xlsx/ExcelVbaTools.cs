@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using Office;
@@ -18,12 +19,6 @@ namespace Xlsx
 
         private static OperationResult ExecuteRunVba(Excel.Application application, JObject arguments)
         {
-            if (!ExcelArgumentReader.GetBool(arguments, false, "confirm"))
-            {
-                return OperationResult.Cancelled(
-                    "excel_run_vba 需要显式 confirm=true 才会执行；本次未执行任何 VBA 代码。");
-            }
-
             OperationResult denied = SecurityGate.CreateDenial(SecurityRisk.Vba, "excel_run_vba");
             if (denied != null)
             {
@@ -40,11 +35,9 @@ namespace Xlsx
             Excel.Worksheet worksheet = null;
             Excel.Range usedRange = null;
             Excel.Range afterRange = null;
-            object vbeObject = null;
             object projectObject = null;
             object componentsObject = null;
             object componentObject = null;
-            ExcelUndoScope undo = null;
             string moduleName = "McpTemp_" + DateTime.Now.ToString("HHmmssfff", CultureInfo.InvariantCulture);
             bool moduleAdded = false;
             int sheetsBefore = 0;
@@ -61,24 +54,38 @@ namespace Xlsx
                     worksheet = ExcelComSupport.RequireActiveWorksheet(application);
                     usedRange = worksheet.UsedRange;
                     sheetsBefore = workbook.Worksheets.Count;
-                    string usedAddress = usedRange.AddressLocal();
-                    undo = ExcelUndoScope.Capture(workbook, worksheet, usedRange, usedAddress);
 
-                    dynamic dynamicApplication = application;
-                    vbeObject = dynamicApplication.VBE;
-                    if (vbeObject == null)
+                    // 2026-12-02 修复：不再读 vbe.ActiveVBProject——该属性依赖 VBE 界面焦点，
+                    // 无窗口打开的工作簿会取到 null。改为绑定当前工作簿自己的 VBA 工程，
+                    // 与窗口/焦点无关；只有信任中心拒绝访问（0x800A9C68）时才报 VBA_DISABLED。
+                    try
                     {
-                        throw new OfficeComException(
-                            OfficeErrorCode.VBA_DISABLED,
-                            "无法访问 Excel VBE。请在信任中心启用“信任对 VBA 工程对象模型的访问”。");
+                        dynamic dynamicWorkbook = workbook;
+                        projectObject = dynamicWorkbook.VBProject;
                     }
-                    dynamic vbe = vbeObject;
-                    projectObject = vbe.ActiveVBProject;
+                    catch (COMException accessError)
+                    {
+                        OfficeErrorCode accessErrorCode =
+                            OfficeErrorMapper.MapException(accessError, OfficeApp.Excel);
+                        if (accessErrorCode == OfficeErrorCode.VBA_DISABLED)
+                        {
+                            return OperationResult.Failed(
+                                OfficeErrorCode.VBA_DISABLED,
+                                "VBA 执行被拒绝：security.allowVba 已放行，但 Excel 拒绝访问 VBA 工程。" +
+                                "请在“文件 > 选项 > 信任中心 > 信任中心设置 > 宏设置”中启用" +
+                                "“信任对 VBA 工程对象模型的访问”，然后重启 Excel。原始信息：" +
+                                accessError.Message);
+                        }
+                        return OperationResult.Failed(
+                            accessErrorCode,
+                            "读取工作簿 VBA 工程失败：" +
+                            OfficeErrorMapper.DescribeException(accessError, OfficeApp.Excel));
+                    }
                     if (projectObject == null)
                     {
-                        throw new OfficeComException(
+                        return OperationResult.Failed(
                             OfficeErrorCode.VBA_DISABLED,
-                            "当前工作簿没有可用的 VBA 工程。");
+                            "当前工作簿没有可用的 VBA 工程（文件可能不含宏或工程已损坏）。");
                     }
 
                     dynamic project = projectObject;
@@ -134,10 +141,6 @@ namespace Xlsx
                 sheetsAfter = workbook.Worksheets.Count;
                 afterRange = worksheet.UsedRange;
                 string afterAddress = afterRange.AddressLocal();
-                if (undo == null)
-                {
-                    undo = ExcelUndoScope.Failed("VBA 执行前快照不可用，未登记可撤销节点。");
-                }
 
                 Observation observation = Observation.Create(
                     "run_vba",
@@ -154,17 +157,6 @@ namespace Xlsx
                 data["moduleName"] = moduleName;
                 data["changeDetectionLimited"] = true;
                 data["changeDetectionNote"] = "仅比较活动工作表 UsedRange 的值与工作表数量；其他工作表、格式、名称和 VBA 工程副作用无法完整统计。";
-
-                undo.Complete(
-                    workbook,
-                    worksheet,
-                    afterRange,
-                    afterAddress,
-                    false,
-                    "执行 VBA " + moduleName,
-                    observation,
-                    data,
-                    "VBA 可修改任意工作表/名称/工程，区域快照不能完整还原，未登记自动撤销。");
 
                 return OperationResult.Succeed(
                     "VBA 执行成功；可观测变化：" + changedCells + " 个单元格。",
@@ -185,7 +177,7 @@ namespace Xlsx
                         Console.Error.WriteLine("[excel] 删除 VBA 临时模块失败：" + cleanupError.Message);
                     }
                 }
-                ComHelper.Release(componentObject, componentsObject, projectObject, vbeObject);
+                ComHelper.Release(componentObject, componentsObject, projectObject);
                 ComHelper.Release(afterRange, usedRange, worksheet, workbook);
             }
         }

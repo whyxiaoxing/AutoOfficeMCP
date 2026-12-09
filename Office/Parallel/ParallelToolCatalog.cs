@@ -93,7 +93,9 @@ namespace Office.Parallel
         public static readonly HashSet<string> ToolManagedTools = new HashSet<string>(StringComparer.Ordinal)
         {
             "excel_create_workbook",
-            "word_compare_documents"
+            "word_compare_documents",
+            "word_create_document",
+            "ppt_create_presentation"
         };
 
         public static bool IsSupportedApp(string appType)

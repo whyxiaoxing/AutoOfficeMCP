@@ -1,0 +1,16 @@
+{
+  "id": "ppt_replace_text",
+  "name": "ppt_replace_text",
+  "appType": "ppt",
+  "category": "内容编辑",
+  "parameters": [
+    { "name": "file", "type": "string", "required": true, "description": "目标 PPT 文件路径（.pptx/.pptm 等；纯文件名按工作目录解析，也可传本机绝对路径）。" },
+    { "name": "savePolicy", "type": "string", "required": false, "enum": ["none", "save"], "description": "保存策略：写工具默认 save（失败也保存）。" },
+    { "name": "find", "type": "string", "required": true, "description": "要查找的文本（必填，非空）。" },
+    { "name": "replace", "type": "string", "required": false, "description": "替换为的文本；省略或空串表示删除命中文本。" },
+    { "name": "matchCase", "type": "boolean", "required": false, "description": "是否区分大小写，默认 false。" },
+    { "name": "scope", "type": "string", "required": false, "enum": ["slide", "notes", "all"], "description": "替换范围：slide=仅正文形状/表格；notes=仅备注页；all（默认）=两者。不做母版/版式替换。" },
+    { "name": "slideIndex", "type": "integer", "required": false, "description": "限定只处理第 slideIndex 页（1 基）；省略时全文稿。" }
+  ],
+  "notes": "零命中返回成功但 replacedCount=0；data.hits 列出每处命中的 slideIndex/shapeId/count。"
+}

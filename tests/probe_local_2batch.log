@@ -1,0 +1,4 @@
+--- snapshot reads (slides 1,2,3,11) ---
+--- slides 1 + 2 ---
+  batch 0..47 (48 cmds, save)
+  office_batch: no completed[] (attempt 1, retry in 5s)...

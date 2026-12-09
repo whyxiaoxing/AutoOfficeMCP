@@ -50,11 +50,6 @@ namespace PowerPointe
             PowerPoint.Slides slides = null;
             try
             {
-                if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-                {
-                    return OperationResult.Cancelled(
-                        "ppt_reorder_slides 需要显式 confirm=true 才会重排；本次未修改演示文稿。");
-                }
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 JArray order = PowerPointArgumentReader.GetArray(arguments, "order");
                 if (order == null || order.Count == 0)
@@ -179,11 +174,6 @@ namespace PowerPointe
             PowerPoint.Slide slide = null;
             try
             {
-                if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-                {
-                    return OperationResult.Cancelled(
-                        "ppt_clear_slide 需要显式 confirm=true 才会清空；本次未修改演示文稿。");
-                }
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 int slideIndex = PowerPointArgumentReader.GetInt(arguments, -1, "slideIndex");
                 bool keepLayout = PowerPointArgumentReader.GetBool(arguments, true, "keepLayout");
@@ -195,7 +185,7 @@ namespace PowerPointe
                 {
                     shapes = slide.Shapes;
                     removed = shapes.Count;
-                    // 一次 Range().Delete() 作为单个原生撤销组，避免逐形状删除导致撤销只恢复部分形状。
+                    // 一次 Range().Delete() 批量删除所有形状，避免逐个 COM 调用。
                     if (removed > 0)
                     {
                         dynamic dynamicShapes = shapes;
@@ -236,11 +226,6 @@ namespace PowerPointe
         {
             PowerPoint.Presentation presentation = null;
             {
-                if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-                {
-                    return OperationResult.Cancelled(
-                        "ppt_set_slide_size 会改变所有页面的布局，需要显式 confirm=true；本次未修改演示文稿。");
-                }
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 string size = PowerPointArgumentReader.GetTrimmedString(arguments, "size").ToLowerInvariant();
                 if (size.Length == 0)

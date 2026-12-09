@@ -68,53 +68,13 @@ namespace PowerPointe
             "ppt_replace_image",
             "ppt_set_image_format",
             "ppt_copy_slide_from_file",
-            "ppt_validate_layout"
+            "ppt_validate_layout",
+            "ppt_replace_text",
+            "ppt_section_manage",
+            "ppt_hyperlink",
+            "ppt_insert_smartart",
+            "ppt_create_presentation"
         };
-
-        /// <summary>会修改演示文稿的工具；执行前后采集原生撤销组与状态签名。</summary>
-        private static readonly HashSet<string> WriteToolNames =
-            new HashSet<string>(StringComparer.Ordinal)
-            {
-                "ppt_insert_slide",
-                "ppt_insert_text",
-                "ppt_insert_shape",
-                "ppt_insert_table",
-                "ppt_format_slide",
-                "ppt_create_slides",
-                "ppt_add_animation",
-                "ppt_apply_transition",
-                "ppt_beautify_slides",
-                "ppt_delete_slide",
-                "ppt_duplicate_slide",
-                "ppt_move_slide",
-                "ppt_set_slide_layout",
-                "ppt_apply_theme",
-                "ppt_add_speaker_notes",
-                "ppt_insert_image",
-                "ppt_set_shape_format",
-                "ppt_format_text",
-                "ppt_set_shape_text",
-                "ppt_delete_shape",
-                "ppt_move_resize_shape",
-                "ppt_insert_chart",
-                "ppt_set_bullet",
-                "ppt_set_paragraph",
-                "ppt_hide_slide",
-                "ppt_reorder_slides",
-                "ppt_clear_slide",
-                "ppt_set_slide_size",
-                "ppt_set_zorder",
-                "ppt_delete_animation",
-                "ppt_set_table_cell",
-                "ppt_format_table",
-                "ppt_group_shapes",
-                "ppt_ungroup_shapes",
-                "ppt_align_shapes",
-                "ppt_crop_image",
-                "ppt_replace_image",
-                "ppt_set_image_format",
-                "ppt_copy_slide_from_file"
-            };
 
         private static readonly Dictionary<string, Func<PowerPoint.Application, JObject, OperationResult>> Handlers =
             BuildHandlers();
@@ -141,58 +101,11 @@ namespace PowerPointe
 
             JObject safeArguments = arguments ?? new JObject();
             Func<PowerPoint.Application, JObject, OperationResult> handler = Handlers[toolName];
-            bool writeTool = WriteToolNames.Contains(toolName);
             OperationResult result = OfficeSession.RunPowerPoint(
                 toolName,
                 delegate(PowerPoint.Application application)
                 {
-                    // presentation 来自 worker 作业上下文，由 runner 持有并在作业末尾关闭；工具内不 Release。
-                    PowerPoint.Presentation presentation = null;
-                    JObject beforeState = null;
-                    string documentName = string.Empty;
-                    bool undoGroupStarted = false;
-                    {
-                        if (writeTool)
-                        {
-                            presentation = PowerPointComUtil.TryGetActivePresentation(application);
-                            if (presentation != null)
-                            {
-                                undoGroupStarted = PowerPointComUtil.TryStartUndoEntry(application);
-                                try
-                                {
-                                    beforeState = Office.Undo.PowerPointUndoEngine.Capture(presentation);
-                                    documentName = beforeState.Value<string>("document") ?? string.Empty;
-                                }
-                                catch (Exception captureError)
-                                {
-                                    Console.Error.WriteLine("[ppt] 采集撤销前状态失败：" + captureError.Message);
-                                    beforeState = null;
-                                }
-                            }
-                        }
-
-                        OperationResult operationResult;
-                        try
-                        {
-                            operationResult = handler(application, safeArguments);
-                        }
-                        catch (Exception handlerError)
-                        {
-                            if (writeTool)
-                            {
-                                TryRegisterUndo(
-                                    presentation, beforeState, documentName, undoGroupStarted, null);
-                            }
-                            throw handlerError;
-                        }
-
-                        if (writeTool)
-                        {
-                            TryRegisterUndo(
-                                presentation, beforeState, documentName, undoGroupStarted, operationResult);
-                        }
-                        return operationResult;
-                    }
+                    return handler(application, safeArguments);
                 });
             if (result == null)
             {
@@ -261,6 +174,11 @@ namespace PowerPointe
             handlers.Add("ppt_set_image_format", ExecuteSetImageFormat);
             handlers.Add("ppt_copy_slide_from_file", ExecuteCopySlideFromFile);
             handlers.Add("ppt_validate_layout", ExecuteValidateLayout);
+            handlers.Add("ppt_replace_text", ExecuteReplaceText);
+            handlers.Add("ppt_section_manage", ExecuteSectionManage);
+            handlers.Add("ppt_hyperlink", ExecuteHyperlink);
+            handlers.Add("ppt_insert_smartart", ExecuteInsertSmartArt);
+            handlers.Add("ppt_create_presentation", ExecuteCreatePresentation);
             return handlers;
         }
 
@@ -282,73 +200,6 @@ namespace PowerPointe
         internal static OperationResult Fail(OfficeErrorCode code, string message)
         {
             return OperationResult.Failed(code, message);
-        }
-
-        /// <summary>
-        /// 写工具结束后采集执行后状态并登记原生撤销节点。
-        /// 状态签名未变化或执行前快照缺失时不登记，避免产生“撤销会误伤上一操作”的假节点。
-        /// </summary>
-        private static void TryRegisterUndo(
-            PowerPoint.Presentation presentation,
-            JObject beforeState,
-            string documentName,
-            bool undoGroupStarted,
-            OperationResult result)
-        {
-            if (!undoGroupStarted || presentation == null || beforeState == null)
-            {
-                return;
-            }
-
-            JObject afterState;
-            try
-            {
-                afterState = Office.Undo.PowerPointUndoEngine.Capture(presentation);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[ppt] 采集撤销后状态失败：" + ex.Message);
-                return;
-            }
-
-            string summary = result == null ? "PowerPoint 操作" : result.UserMessage;
-            Office.Undo.SnapshotUndoNode node = Office.Undo.PowerPointUndoEngine.BuildNode(
-                beforeState,
-                afterState,
-                summary);
-            if (node == null)
-            {
-                return;
-            }
-
-            try
-            {
-                OfficeSession.UndoStack.Push(node);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("[ppt] 登记撤销节点失败：" + ex.Message);
-                return;
-            }
-
-            if (result != null)
-            {
-                if (result.Observation == null)
-                {
-                    result.Observation = Observation.Create(
-                        "write",
-                        string.IsNullOrWhiteSpace(summary) ? "PowerPoint 操作" : summary,
-                        true);
-                }
-                result.Observation.AddUndoUnit(node.Id);
-                if (result.Data == null)
-                {
-                    result.Data = new JObject();
-                }
-                result.Data["undoRestorable"] = true;
-                result.Data["undoNodeId"] = node.Id;
-                result.Data["documentName"] = documentName;
-            }
         }
 
         internal static string SlideRef(PowerPoint.Presentation presentation, PowerPoint.Slide slide)

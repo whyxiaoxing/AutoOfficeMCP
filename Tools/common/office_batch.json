@@ -7,7 +7,6 @@
     { "name": "file", "type": "string", "required": true, "description": "目标文件，只能一个，必须已存在；支持工作目录内纯文件名/相对子路径或本机绝对路径。" },
     { "name": "savePolicy", "type": "string", "required": true, "enum": ["none", "save"], "description": "是否落盘：none=只改内存、关闭后丢弃；save=作业结束时（含失败）把已执行改动写回源文件。全只读批次必须为 none。" },
     { "name": "app", "type": "string", "required": false, "enum": ["excel", "word", "ppt"], "description": "应用类型；省略时按 file 扩展名推断（xlsx/xlsm→excel，docx/doc→word，pptx/ppt→ppt）。" },
-    { "name": "commands", "type": "array", "required": true, "description": "命令数组，元素形状 {\"tool\":\"已注册工具名\",\"arguments\":{...}}；arguments 可省略，但不允许包含 file/savePolicy/readOnly/openMode；tool 前缀必须与 app 一致；禁止 toolManaged 工具。" },
-    { "name": "confirm", "type": "boolean", "required": false, "description": "本工具为高危工具，协议层要求调用时设置 confirm=true。" }
+    { "name": "commands", "type": "array", "required": true, "description": "命令数组，元素形状 {\"tool\":\"已注册工具名\",\"arguments\":{...}}；arguments 可省略，但不允许包含 file/savePolicy/readOnly/openMode；tool 前缀必须与 app 一致；禁止 toolManaged 工具。" }
   ]
 }

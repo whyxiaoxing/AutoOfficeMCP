@@ -124,12 +124,6 @@ namespace PowerPointe
             PowerPoint.Application application,
             JObject arguments)
         {
-            if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-            {
-                return OperationResult.Cancelled(
-                    "ppt_execute_vba 需要显式 confirm=true 才会执行；本次未执行任何 VBA 代码。");
-            }
-
             OperationResult denied = SecurityGate.CreateDenial(SecurityRisk.Vba, "ppt_execute_vba");
             if (denied != null)
             {
@@ -148,7 +142,6 @@ namespace PowerPointe
             }
 
             PowerPoint.Presentation presentation = null;
-            object vbeObject = null;
             object projectObject = null;
             object componentsObject = null;
             object componentObject = null;
@@ -158,23 +151,38 @@ namespace PowerPointe
             try
             {
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
-                dynamic dynamicApplication = application;
-                vbeObject = dynamicApplication.VBE;
-                if (vbeObject == null)
+                // 2026-12-02 修复：不再读 vbe.ActiveVBProject——该属性依赖 VBE 界面焦点，
+                // worker 无窗口打开（WithWindow=0）时恒为 null，导致合法 .pptm 被误报为
+                // VBA_DISABLED。改为绑定当前作业打开的演示文稿自己的 VBA 工程，与窗口/焦点
+                // 无关；只有信任中心拒绝访问（0x800A9C68）时才报 VBA_DISABLED。
+                try
                 {
-                    return Fail(
-                        OfficeErrorCode.VBA_DISABLED,
-                        "无法访问 PowerPoint VBE。请在信任中心启用" +
-                        "“信任对 VBA 工程对象模型的访问”。");
+                    dynamic dynamicPresentation = presentation;
+                    projectObject = dynamicPresentation.VBProject;
                 }
-
-                dynamic vbe = vbeObject;
-                projectObject = vbe.ActiveVBProject;
+                catch (COMException accessError)
+                {
+                    OfficeErrorCode accessErrorCode =
+                        OfficeErrorMapper.MapException(accessError, OfficeApp.PowerPoint);
+                    if (accessErrorCode == OfficeErrorCode.VBA_DISABLED)
+                    {
+                        return Fail(
+                            OfficeErrorCode.VBA_DISABLED,
+                            "VBA 执行被拒绝：security.allowVba 已放行，但 PowerPoint 拒绝访问 VBA 工程。" +
+                            "请在“文件 > 选项 > 信任中心 > 信任中心设置 > 宏设置”中启用" +
+                            "“信任对 VBA 工程对象模型的访问”，然后重启 PowerPoint。原始信息：" +
+                            accessError.Message);
+                    }
+                    return Fail(
+                        accessErrorCode,
+                        "读取演示文稿 VBA 工程失败：" +
+                        OfficeErrorMapper.DescribeException(accessError, OfficeApp.PowerPoint));
+                }
                 if (projectObject == null)
                 {
                     return Fail(
                         OfficeErrorCode.VBA_DISABLED,
-                        "当前演示文稿没有可用的 VBA 工程。");
+                        "当前演示文稿没有可用的 VBA 工程（文件可能不含宏或工程已损坏）。");
                 }
 
                 dynamic project = projectObject;
@@ -211,7 +219,7 @@ namespace PowerPointe
                 data["debugOutputSupported"] = false;
                 data["debugOutputNote"] =
                     "PowerPoint COM 无法读取 VBA 立即窗口；Debug.Print 输出不会回传，请用 Function 返回值或写入单元格。";
-                data["note"] = "PowerPoint VBA 可修改任意对象；写操作会登记原生撤销组，可用 office_undo_last 尝试撤销。";
+                data["note"] = "PowerPoint VBA 可修改任意对象；本服务不提供撤销功能，请先备份或在副本上执行。";
                 return Success(
                     "PowerPoint VBA 已执行：" + moduleName + "." + procedureName + "。",
                     "run_vba",
@@ -249,7 +257,7 @@ namespace PowerPointe
                         Console.Error.WriteLine("[ppt] 删除 VBA 临时模块失败：" + cleanupError.Message);
                     }
                 }
-                ComHelper.Release(componentObject, componentsObject, projectObject, vbeObject);
+                ComHelper.Release(componentObject, componentsObject, projectObject);
             }
         }
 

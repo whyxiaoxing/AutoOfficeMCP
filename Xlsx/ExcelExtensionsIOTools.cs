@@ -321,15 +321,6 @@ namespace Xlsx
                         string destinationAddress = destination.AddressLocal();
 
                         bool createdSheet = context.WorksheetCreated;
-                        ExcelUndoScope undo = null;
-                        if (!createdSheet)
-                        {
-                            undo = ExcelUndoScope.Capture(
-                                context.Workbook,
-                                context.Worksheet,
-                                destination,
-                                destinationAddress);
-                        }
 
                         application.Guard(delegate { destination.Value2 = matrix; });
 
@@ -352,26 +343,6 @@ namespace Xlsx
                         data["rows"] = rows;
                         data["columns"] = columns;
                         data["createdSheet"] = createdSheet;
-
-                        if (createdSheet)
-                        {
-                            ExcelUndoScope.RecordUnavailable(
-                                data,
-                                "导入目标工作表为新建工作表，区域快照无法撤销新增工作表本身，未登记自动撤销。");
-                        }
-                        else
-                        {
-                            undo.Complete(
-                                context.Workbook,
-                                context.Worksheet,
-                                destination,
-                                destinationAddress,
-                                true,
-                                "导入 " + Path.GetFileName(path) + " 到 " + targetRef,
-                                observation,
-                                data,
-                                null);
-                        }
 
                         return OperationResult.Succeed(
                             "已导入 " + rows + " 行 × " + columns + " 列到 " + targetRef + "。",

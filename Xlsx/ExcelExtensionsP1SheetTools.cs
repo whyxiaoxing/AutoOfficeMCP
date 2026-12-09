@@ -234,13 +234,10 @@ namespace Xlsx
                         return Fail(OfficeErrorCode.READ_ONLY, "工作簿以只读方式打开，无法写入汇总表。");
                     }
 
-                    bool created = false;
                     target = ExcelExtensionSupport.FindWorksheet(workbook, targetSheetName);
-                    ExcelUndoScope undo = null;
                     if (target == null)
                     {
                         target = RangeResolver.CreateWorksheet(workbook, targetSheetName);
-                        created = true;
                     }
                     else
                     {
@@ -250,8 +247,6 @@ namespace Xlsx
                             target,
                             "excel_cross_sheet_consolidate");
                         beforeRange = target.UsedRange;
-                        string beforeAddress = beforeRange.AddressLocal();
-                        undo = ExcelUndoScope.Capture(workbook, target, beforeRange, beforeAddress);
                         Excel.Range clearRange = beforeRange;
                         application.Guard(delegate { clearRange.ClearContents(); });
                     }
@@ -299,26 +294,6 @@ namespace Xlsx
                     data["includeSourceColumn"] = includeSourceColumn;
                     data["sheets"] = sheetSummary;
                     data["skippedSheets"] = new JArray(skipped.ToArray());
-
-                    if (created)
-                    {
-                        ExcelUndoScope.RecordUnavailable(
-                            data,
-                            "汇总目标工作表为新建工作表，属于结构变更，区域快照无法撤销新增工作表。");
-                    }
-                    else
-                    {
-                        undo.Complete(
-                            workbook,
-                            target,
-                            destination,
-                            outputAddressLocal,
-                            true,
-                            "多表汇总 " + targetRef,
-                            observation,
-                            data,
-                            null);
-                    }
 
                     return OperationResult.Succeed(
                         "已汇总 " + blocks.Count + " 个工作表共 " + dataRows + " 行数据到 " + targetRef + "。",
@@ -402,13 +377,10 @@ namespace Xlsx
                 }
                 allVisible.Clear();
 
-                ExcelUndoScope undo = null;
                 if (existingTarget)
                 {
                     ExcelComSupport.EnsureWritable(application, workbook, target, "excel_sheet_toc");
                     beforeRange = target.UsedRange;
-                    string beforeAddress = beforeRange.AddressLocal();
-                    undo = ExcelUndoScope.Capture(workbook, target, beforeRange, beforeAddress);
                     Excel.Range clearRange = beforeRange;
                     application.Guard(delegate
                     {
@@ -494,26 +466,6 @@ namespace Xlsx
                     names.Add(sheet.Name);
                 }
                 data["sheets"] = names;
-
-                if (created)
-                {
-                    ExcelUndoScope.RecordUnavailable(
-                        data,
-                        "目录工作表为新建工作表，属于结构变更，区域快照无法撤销新增工作表；超链接与格式也不在快照中。");
-                }
-                else
-                {
-                    undo.Complete(
-                        workbook,
-                        target,
-                        destination,
-                        destinationAddress,
-                        true,
-                        "生成目录页 " + targetRef,
-                        observation,
-                        data,
-                        "超链接、列宽与表头格式不在区域快照中，自动撤销只恢复单元格值/公式/数字格式。");
-                }
 
                 return OperationResult.Succeed(
                     "已生成目录页：" + targetRef + "（" + tocSheets.Count + " 个工作表）。",

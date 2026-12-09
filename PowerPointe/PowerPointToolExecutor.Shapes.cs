@@ -747,11 +747,6 @@ namespace PowerPointe
             PowerPoint.Shape shape = null;
             try
             {
-                if (!PowerPointArgumentReader.GetBool(arguments, false, "confirm"))
-                {
-                    return OperationResult.Cancelled(
-                        "ppt_delete_shape 需要显式 confirm=true 才会删除；本次未修改演示文稿。");
-                }
                 presentation = PowerPointComUtil.RequireActivePresentation(application);
                 int slideIndex = PowerPointArgumentReader.GetInt(arguments, -1, "slideIndex");
                 int shapeId = PowerPointArgumentReader.GetInt(arguments, -1, "shapeId");

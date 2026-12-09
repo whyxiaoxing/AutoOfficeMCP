@@ -128,9 +128,6 @@ namespace Xlsx
                 data["sheet"] = destinationSheet.Name;
                 data["destination"] = destinationAddress;
                 data["pivotTableName"] = finalTable;
-                ExcelUndoScope.RecordUnavailable(
-                    data,
-                    "透视表与新增工作表不属于区域快照可逆范围，未登记自动撤销。");
 
                 return OperationResult.Succeed(
                     "透视表已创建：" + destinationRef + "（" + finalTable + "）。",
